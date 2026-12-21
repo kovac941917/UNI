@@ -113,10 +113,25 @@ makeDriven = @(L,W,d) pifa( ...
     'Substrate',D450, ...
     'Conductor',metal('Copper'));
 
+% pifa rifiuta la mesh se il pin di alimentazione e' troppo vicino al corto
+% ("Short pin and feed pin are too close to each other"). Il valore analitico d1
+% e' molto piccolo: si cerca la minima distanza d >= d1 per cui la mesh e' valida.
+meshEdge = lambda0/15;                     % lato massimo della mesh
+d_ana = d1;
+while ~canMesh(makeDriven(L1,W1,d1), meshEdge)
+    d1 = d1 + 0.25e-3;
+    if d1 > L1 - 1e-3
+        error(['Nessuna distanza feed-corto valida: ridurre ShortPinWidth ' ...
+               'o aumentare la mesh (meshEdge)']);
+    end
+end
+if d1 > d_ana
+    fprintf('Feed spostato da %.2f a %.2f mm dal corto (minima distanza meshabile)\n', d_ana*1e3, d1*1e3);
+end
+
 ant = makeDriven(L1,W1,d1);
 figure; show(ant); title('Step 1 - patch driven \lambda/4 (stima analitica)')
 
-meshEdge = lambda0/15;                     % lato massimo della mesh
 figure; mesh(ant,'MaxEdgeLength',meshEdge);
 
 %% 6) Prima simulazione: risonanza del modello analitico
@@ -154,12 +169,18 @@ fprintf('L1 ottimizzata = %.3f mm (analitica %.3f mm)\n', L1opt*1e3, L1*1e3);
 %% 8) Ottimizzazione del feed: adattamento a 50 ohm
 % Rin cresce come sin^2 allontanandosi dal corto: si scansiona d intorno alla
 % stima analitica e si sceglie il minimo di |S11| alla risonanza.
-dvec = linspace(max(0.5e-3, 0.4*d1), min(L1opt-1e-3, 2.2*d1), 8);
+dvec = linspace(d1, min(L1opt-1e-3, max(2.2*d1, d1+4e-3)), 8);   % d1 = minimo meshabile
 fnar = linspace(f1_target-0.075e9, f1_target+0.075e9, 31); % passo 5 MHz: risonanza ~1%
 S11min = zeros(size(dvec)); fmin_d = zeros(size(dvec));
 for k = 1:numel(dvec)
     ant = makeDriven(L1opt,W1,dvec(k));
-    Sk = sparameters(ant, fnar, Z0);
+    try
+        Sk = sparameters(ant, fnar, Z0);
+    catch ME
+        fprintf('  d = %.2f mm: saltato (%s)\n', dvec(k)*1e3, ME.message);
+        S11min(k) = NaN; fmin_d(k) = NaN;
+        continue
+    end
     s11 = 20*log10(abs(rfparam(Sk,1,1)));
     [S11min(k), i0] = min(s11);
     fmin_d(k) = fnar(i0);
@@ -261,4 +282,16 @@ s11f = rfparam(sparameters(ant, ff, Z0),1,1);
 Zf  = Z0*(1+s11f)./(1-s11f);
 [~, i2] = max(real(Zf));
 fres = ff(i2);
+end
+
+function ok = canMesh(ant, edge)
+% true se la mesh dell'antenna si genera senza errori (figura nascosta)
+hf = figure('Visible','off');
+try
+    mesh(ant,'MaxEdgeLength',edge);
+    ok = true;
+catch
+    ok = false;
+end
+if isvalid(hf), close(hf); end
 end

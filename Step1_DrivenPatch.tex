@@ -237,6 +237,7 @@ patch con lamina di corto su un bordo:
           \frac{L_1^{(n)}-L_1^{(n-1)}}{f_{res}^{(n)}-f_{res}^{(n-1)}},
         \end{equation}
         fino a $|f_{res}-f_1| < \SI{5}{MHz}$ (al massimo 4 iterazioni).
+  \item \textbf{Distanza minima feed--corto.} \texttt{pifa} non genera la mesh se il pin di alimentazione è troppo vicino al corto (errore ``Short pin and feed pin are too close''). Lo script parte da $d_1$ e lo aumenta a passi di \SI{0,25}{mm} fino alla prima posizione con mesh valida.
   \item \textbf{Adattamento.} Si scansiona la distanza feed--corto
         $d\in[0{,}4\,d_1,\;2{,}2\,d_1]$ (8 valori) e, per ciascuno, si cerca il minimo
         di $|S_{11}|$ in $f_1\pm\SI{75}{MHz}$ (passo \SI{5}{MHz}); si sceglie il $d$
