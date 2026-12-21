@@ -1,36 +1,4 @@
 % Step1_DrivenPatch_er622.m
-% VARIANTE dello step 1 con i parametri degli appunti a mano:
-%   eps_r = 6.22, f = 2990 MHz (= fH), lambda0 = 100.3 mm (= c/2990 MHz),
-%   W = 26.4 mm, h1 = 1.9 mm (limite h <= 1.92 mm), eps_eff = 5.52,
-%   DeltaL = 0.8 mm, L = 9.9 mm.
-% E' una copia di Step1_DrivenPatch.m (patch lambda/4 con oggetto pifa) con
-% questi dati al posto del D-450; lo script originale non e' modificato.
-% Le formule riproducono i valori degli appunti (L = 9.84 mm, DeltaL = 0.83 mm):
-% la differenza e' solo di arrotondamento.
-%
-% FINAL PROJECT WET 2026-2027 - STEP 1: progetto della patch driven (inferiore)
-% come antenna a se' stante.
-%
-% Direttiva (PDF progetto, par. 2.2): "Design and optimize the lower
-% quarter-wavelength patch as a standalone antenna, targeting a resonance
-% frequency close to the upper edge of the operating band."
-%
-% L'antenna di riferimento e' una STACKED FOLDED PATCH: due patch a lambda/4
-% con parete di cortocircuito comune. La patch driven dello step 1 e' quindi
-% una patch a lambda/4 cortocircuitata su un lato (folded patch / PIFA con
-% parete di corto larga quanto la patch), NON una patch a lambda/2.
-% In Antenna Toolbox questa geometria e' l'oggetto pifa con
-% ShortPinWidth = Width (parete di corto su tutto il lato x = -L/2).
-%
-% Formule dalle dispense (WET_dispense.md):
-%   - Lez. 27 (par. 87.2-87.4): eps_eff, DeltaL di Hammerstad, Rin(0).
-%   - Lez. 30 (par. 90.6): patch lambda/4 = meta' della patch lambda/2 tagliata
-%     sulla mezzeria (corto reale dove c'era il corto virtuale);
-%     una sola slot radiante -> Rin(bordo) = 1/G_F ~ 2*Rin(lambda/2);
-%     Rin(d) ~ Rin(bordo)*sin^2(beta*d) con d misurata DAL CORTO;
-%     banda 0.5-1 %, direttivita' ~ 3 dB in meno del patch lambda/2.
-%
-% Richiede: Antenna Toolbox (+ RF Toolbox per rfplot/smithplot).
 
 clear; close all; clc
 
