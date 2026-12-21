@@ -32,9 +32,10 @@ patch inferiore (driven), alimentata da una sonda coassiale e cortocircuitata al
 di massa lungo un lato.
 
 \section{Specifiche di progetto}
-La frequenza centrale è assegnata in base al numero del gruppo:
+La frequenza centrale è assegnata in base al numero del gruppo $N$; per il nostro
+gruppo $N = 6$:
 \begin{equation}
-  f_N = (2000 + 100N)\,\si{MHz} = \SI{2600}{MHz}.
+  f_N = (2000 + 100N)\,\si{MHz} = (2000 + 100\cdot 6)\,\si{MHz} = \SI{2600}{MHz}.
 \end{equation}
 Da cui:
 \begin{align}
@@ -52,7 +53,7 @@ Da cui:
 \toprule
 Parametro & Specifica \\
 \midrule
-Frequenza centrale & $f_N = \SI{2600}{MHz}$ \\
+Frequenza centrale & $f_N = \SI{2600}{MHz}$ (gruppo $N=6$) \\
 Banda obiettivo & $[f_L, f_H] = [\SI{2,21}{GHz}, \SI{2,99}{GHz}]$ \\
 Banda di impedenza & $\mathrm{FBW} \ge 30\,\%$ \\
 Adattamento & $|S_{11}|_{\mathrm{dB}} \le -10$ dB in tutta la banda \\
