@@ -37,13 +37,13 @@ gruppo $N = 6$:
 \begin{equation}
   f_N = (2000 + 100N)\,\si{MHz} = (2000 + 100\cdot 6)\,\si{MHz} = \SI{2600}{MHz}.
 \end{equation}
-Da cui:
+Da cui, con $c = \SI{3e8}{m/s}$:
 \begin{align}
   f_L &= 0{,}85\,f_N = \SI{2,21}{GHz}, &
   f_H &= 1{,}15\,f_N = \SI{2,99}{GHz}, &
   \frac{f_H-f_L}{f_N} &= 30\,\%,\\
-  \lambda_0 &= \frac{c}{f_N} = \SI{115,30}{mm}, &
-  0{,}3\,\lambda_0 &= \SI{34,59}{mm}.
+  \lambda_0 &= \frac{c}{f_N} = \SI{115,38}{mm}, &
+  0{,}3\,\lambda_0 &= \SI{34,62}{mm}.
 \end{align}
 
 \begin{table}[h]
@@ -110,8 +110,8 @@ Rispetto alla patch a $\lambda/2$:
 Si sceglie una risonanza poco sotto $f_H$, perché l'aggiunta della parassita nello
 step~2 carica la driven e ne sposta un po' la risonanza:
 \begin{equation}
-  f_1 = \SI{2,95}{GHz}, \qquad \lambda_1 = \frac{c}{f_1} = \SI{101,62}{mm}, \qquad
-  k_1 = \frac{2\pi}{\lambda_1} = \SI{61,83}{rad/m}.
+  f_1 = \SI{2,95}{GHz}, \qquad \lambda_1 = \frac{c}{f_1} = \SI{101,69}{mm}, \qquad
+  k_1 = \frac{2\pi}{\lambda_1} = \SI{61,78}{rad/m}.
 \end{equation}
 
 \subsection{Larghezza \texorpdfstring{$W_1$}{W1}}
@@ -147,10 +147,10 @@ deve valere un quarto della lunghezza d'onda guidata:
 \begin{equation}
   L_1 + \Delta L_1 = \frac{\lambda_g}{4} = \frac{c}{4f_1\sqrt{\varepsilon_{\mathrm{eff},1}}}
   \;\Longrightarrow\;
-  L_1 = \frac{c}{4f_1\sqrt{\varepsilon_{\mathrm{eff},1}}} - \Delta L_1 = \SI{15,68}{mm}.
+  L_1 = \frac{c}{4f_1\sqrt{\varepsilon_{\mathrm{eff},1}}} - \Delta L_1 = \SI{15,69}{mm}.
 \end{equation}
 Per confronto, la patch a $\lambda/2$ alla stessa frequenza avrebbe
-$L = c/(2f_1\sqrt{\varepsilon_{\mathrm{eff},1}}) - 2\Delta L_1 = \SI{31,35}{mm}$:
+$L = c/(2f_1\sqrt{\varepsilon_{\mathrm{eff},1}}) - 2\Delta L_1 = \SI{31,38}{mm}$:
 la folded patch dimezza l'ingombro.
 
 \subsection{Resistenza al bordo aperto}
@@ -168,7 +168,7 @@ quadrato verso il bordo aperto. Detta $d$ la distanza del feed \emph{dalla paret
 corto}:
 \begin{equation}
   R_{in}(d) \simeq R_{in}(\text{bordo})\,\sin^2(\beta_1 d), \qquad
-  \beta_1 = k_1\sqrt{\varepsilon_{\mathrm{eff},1}} = \SI{95,5}{rad/m}.
+  \beta_1 = k_1\sqrt{\varepsilon_{\mathrm{eff},1}} = \SI{95,4}{rad/m}.
 \end{equation}
 Imponendo $R_{in}(d_1) = Z_0 = \SI{50}{\ohm}$:
 \begin{equation}
@@ -191,7 +191,7 @@ Spessore & $h_1$ & \SI{1,524}{mm} \\
 Larghezza & $W_1$ & \SI{30,00}{mm} \\
 Permittività efficace & $\varepsilon_{\mathrm{eff},1}$ & 2,386 \\
 Allungamento di frangia & $\Delta L_1$ & \SI{0,772}{mm} \\
-Lunghezza & $L_1$ & \SI{15,68}{mm} \\
+Lunghezza & $L_1$ & \SI{15,69}{mm} \\
 Resistenza al bordo & $1/G_F$ & \SI{407}{\ohm} \\
 Feed dal corto & $d_1$ & \SI{3,75}{mm} \\
 Parete di corto & -- & lato $x=-L_1/2$, larga $W_1$ \\
@@ -209,7 +209,7 @@ patch con lamina di corto su un bordo:
   \item \texttt{ShortPinWidth} $=W_1$: parete di corto su tutto il lato $x=-L_1/2$;
   \item \texttt{FeedOffset} $=[-L_1/2+d,\;0]$: feed a distanza $d$ dal corto;
   \item \texttt{Substrate} = \texttt{dielectric} RO4725JXR, \texttt{Conductor} = rame;
-  \item piano di massa $L_g = W_g = \lambda_0 = \SI{115,3}{mm}$, grande abbastanza da
+  \item piano di massa $L_g = W_g = \lambda_0 = \SI{115,4}{mm}$, grande abbastanza da
         limitare gli effetti di bordo (par.~2.1); il substrato si estende quanto la massa;
   \item mesh con lato massimo $\lambda_0/15$.
 \end{itemize}
@@ -259,7 +259,7 @@ segnaposto in rosso.
 \toprule
 Grandezza & Analitico & Ottimizzato \\
 \midrule
-$L_1$ & \SI{15,68}{mm} & \dasim{L1} \\
+$L_1$ & \SI{15,69}{mm} & \dasim{L1} \\
 $W_1$ & \SI{30,00}{mm} & \SI{30,00}{mm} \\
 $h_1$ & \SI{1,524}{mm} & \SI{1,524}{mm} \\
 $d$ (feed--corto) & \SI{3,75}{mm} & \dasim{d} \\

@@ -26,11 +26,11 @@
 clear; close all; clc
 
 %% 1) Specifiche (gruppo con fN = 2600 MHz, N = 6)
-c  = physconst('LightSpeed');
+c  = 3e8;                      % velocita' della luce [m/s] (come negli appunti)
 fN = 2.6e9;                    % frequenza centrale [Hz]
 fL = 0.85*fN;                  % estremo inferiore banda (2.21 GHz)
 fH = 1.15*fN;                  % estremo superiore banda (2.99 GHz)
-lambda0 = c/fN;                % ~115.3 mm
+lambda0 = c/fN;                % ~115.38 mm
 Dmax_dim = 0.3*lambda0;        % vincolo L, W, H < 0.3*lambda0 (~34.6 mm), massa esclusa
 Z0 = 50;                       % impedenza di riferimento [ohm]
 
