@@ -211,6 +211,12 @@ patch con lamina di corto su un bordo:
   \item piano di massa $L_g = W_g = \lambda_0 = \SI{115,4}{mm}$, grande abbastanza da
         limitare gli effetti di bordo (par.~2.1); il substrato si estende quanto la massa;
   \item mesh con lato massimo $\lambda_0/15$.
+  \item \textbf{Nota sul vincolo dimensionale.} In \texttt{pifa} il substrato ha le
+        stesse dimensioni del piano di massa (\SI{115,4}{mm} per lato) e non è
+        possibile limitarlo alla sola patch. Il vincolo $L, W, H < 0{,}3\lambda_0$ è
+        quindi verificato sulla struttura radiante (patch, parete di corto e
+        dielettrico sotto la patch), mentre la scheda del modello è dimensionata come
+        la massa. Questa è una semplificazione di modellazione da dichiarare nel report.
 \end{itemize}
 
 \section{Procedura di ottimizzazione}

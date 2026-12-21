@@ -96,6 +96,8 @@ fprintf('(patch lambda/2 equivalente: L = %.2f mm -> la folded dimezza l''ingomb
 %% 5) Modello full-wave: pifa con parete di corto su tutto il lato
 % Piano di massa "grande abbastanza" da limitare gli effetti di bordo (par. 2.1).
 % In pifa il substrato si estende quanto il piano di massa.
+% Il vincolo dimensionale (< 0.3*lambda0) e' verificato sulla struttura radiante
+% (patch, corto, dielettrico sotto la patch), non sulla scheda del modello.
 % Lg = lambda0 e' un buon compromesso precisione/tempo; per la verifica finale
 % si puo' portare a 1.5*lambda0.
 Lg = lambda0;
