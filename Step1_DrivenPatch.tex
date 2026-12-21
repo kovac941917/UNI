@@ -68,7 +68,7 @@ Impedenza di riferimento & $Z_0 = \SI{50}{\ohm}$ \\
 Con il criterio di banda per $\mathrm{VSWR}\le S$,
 \begin{equation}
   B = \frac{S-1}{Q_T\sqrt{S}} \;\Longrightarrow\;
-  Q_T \le \frac{S-1}{B\sqrt{S}} = \frac{1}{0{,}3\sqrt{2}} \simeq 2{,}36 \qquad (S=2),
+  Q_T \le \frac{S-1}{B\sqrt{S}} = \frac{0{,}925}{0{,}3\sqrt{1{,}925}} \simeq 2{,}22 \qquad (S=1{,}925,\ |S_{11}|=-10\,\mathrm{dB}),
 \end{equation}
 un fattore di qualità irraggiungibile da una singola patch (banda tipica 1--3\,\%
 per la patch a $\lambda/2$, 0,5--1\,\% per quella a $\lambda/4$).
@@ -76,16 +76,16 @@ Lo step~1 fornisce quindi la risonanza \emph{alta}; la parassita (step~2)
 introdurrà quella bassa.
 
 \section{Scelta del substrato della patch driven}
-Si usa il laminato Rogers RO4725JXR:
+Si usa il laminato Trans-Tech D-450:
 \begin{equation}
-  \varepsilon_{r1} = 2{,}55, \qquad \tan\delta_1 = 0{,}0022, \qquad
+  \varepsilon_{r1} = 4{,}5, \qquad \tan\delta_1 < 0{,}0004 \ (\text{si usa } 0{,}0004), \qquad
   h_1 = \SI{1,524}{mm}.
 \end{equation}
-Il materiale è rigido e a basse perdite, adatto a sostenere la patch alimentata.
+Il materiale ha perdite molto basse (circa 25 volte meno dell'FR-4, $\tan\delta=0{,}01$) ed è adatto a sostenere la patch alimentata. Lo spessore $h_1$ è un'assunzione da confermare sul catalogo.
 Lo spessore va confrontato con il limite oltre il quale si eccita il modo di onda
 superficiale $\mathrm{TM}_0$, valutato al bordo alto della banda:
 \begin{equation}
-  h_{\max} = \frac{0{,}3\,c}{2\pi f_H\sqrt{\varepsilon_{r1}}} = \SI{3,00}{mm}
+  h_{\max} = \frac{0{,}3\,c}{2\pi f_H\sqrt{\varepsilon_{r1}}} = \SI{2,26}{mm}
   \quad\Longrightarrow\quad h_1 = \SI{1,524}{mm} < h_{\max}. \checkmark
 \end{equation}
 
@@ -115,21 +115,20 @@ step~2 carica la driven e ne sposta un po' la risonanza:
 \end{equation}
 
 \subsection{Larghezza \texorpdfstring{$W_1$}{W1}}
-La formula classica della patch a $\lambda/2$,
+La larghezza si ricava dalla formula della patch a $\lambda/2$, valutata alla frequenza
+di risonanza $f_1$ della driven e con la permittività del D-450:
 \begin{equation}
-  W = \frac{c}{2f_N}\sqrt{\frac{2}{\varepsilon_{r1}+1}} = \SI{43,3}{mm},
+  W_1 = \frac{c}{2f_1}\sqrt{\frac{2}{\varepsilon_{r1}+1}}
+      = \frac{3\cdot 10^{8}}{2\cdot 2{,}95\cdot 10^{9}}\sqrt{\frac{2}{4{,}5+1}}
+      = \SI{30,66}{mm} \simeq 0{,}266\,\lambda_0, \qquad \frac{W_1}{h_1} = 20{,}12.
 \end{equation}
-dà un valore che \textbf{viola} il vincolo $W < 0{,}3\lambda_0 = \SI{34,6}{mm}$.
-La larghezza si sceglie quindi per vincolo di ingombro, lasciando margine alla
-parassita ($W_2\simeq W_1$):
-\begin{equation}
-  W_1 = \SI{30}{mm} \simeq 0{,}26\,\lambda_0, \qquad \frac{W_1}{h_1} = 19{,}69.
-\end{equation}
+Il valore rispetta il vincolo $W < 0{,}3\lambda_0 = \SI{34,6}{mm}$ e lascia margine alla
+parassita ($W_2\simeq W_1$).
 
 \subsection{Permittività efficace}
 \begin{equation}
   \varepsilon_{\mathrm{eff},1} = \frac{\varepsilon_{r1}+1}{2}
-  + \frac{\varepsilon_{r1}-1}{2}\left(1+12\frac{h_1}{W_1}\right)^{-1/2} = 2{,}386.
+  + \frac{\varepsilon_{r1}-1}{2}\left(1+12\frac{h_1}{W_1}\right)^{-1/2} = 4{,}135.
 \end{equation}
 
 \subsection{Allungamento di frangia}
@@ -138,7 +137,7 @@ Con la formula di Hammerstad, applicata al \emph{solo} bordo aperto:
   \Delta L_1 = 0{,}412\,h_1\,
   \frac{(\varepsilon_{\mathrm{eff},1}+0{,}3)\left(\dfrac{W_1}{h_1}+0{,}264\right)}
        {(\varepsilon_{\mathrm{eff},1}-0{,}258)\left(\dfrac{W_1}{h_1}+0{,}8\right)}
-  = \SI{0,772}{mm}.
+  = \SI{0,700}{mm}.
 \end{equation}
 
 \subsection{Lunghezza \texorpdfstring{$L_1$}{L1}}
@@ -147,19 +146,19 @@ deve valere un quarto della lunghezza d'onda guidata:
 \begin{equation}
   L_1 + \Delta L_1 = \frac{\lambda_g}{4} = \frac{c}{4f_1\sqrt{\varepsilon_{\mathrm{eff},1}}}
   \;\Longrightarrow\;
-  L_1 = \frac{c}{4f_1\sqrt{\varepsilon_{\mathrm{eff},1}}} - \Delta L_1 = \SI{15,69}{mm}.
+  L_1 = \frac{c}{4f_1\sqrt{\varepsilon_{\mathrm{eff},1}}} - \Delta L_1 = \SI{11,80}{mm}.
 \end{equation}
 Per confronto, la patch a $\lambda/2$ alla stessa frequenza avrebbe
-$L = c/(2f_1\sqrt{\varepsilon_{\mathrm{eff},1}}) - 2\Delta L_1 = \SI{31,38}{mm}$:
+$L = c/(2f_1\sqrt{\varepsilon_{\mathrm{eff},1}}) - 2\Delta L_1 = \SI{23,61}{mm}$:
 la folded patch dimezza l'ingombro.
 
 \subsection{Resistenza al bordo aperto}
 Conduttanza di radiazione della singola slot:
 \begin{equation}
   G_F = \frac{W_1}{120\,\lambda_1}\left[1-\frac{(k_1h_1)^2}{24}\right]
-  = \SI{2,46e-3}{S},
+  = \SI{2,51e-3}{S},
   \qquad
-  R_{in}(\text{bordo}) = \frac{1}{G_F} \simeq \SI{407}{\ohm}.
+  R_{in}(\text{bordo}) = \frac{1}{G_F} \simeq \SI{398}{\ohm}.
 \end{equation}
 
 \subsection{Posizione dell'alimentazione}
@@ -168,11 +167,11 @@ quadrato verso il bordo aperto. Detta $d$ la distanza del feed \emph{dalla paret
 corto}:
 \begin{equation}
   R_{in}(d) \simeq R_{in}(\text{bordo})\,\sin^2(\beta_1 d), \qquad
-  \beta_1 = k_1\sqrt{\varepsilon_{\mathrm{eff},1}} = \SI{95,4}{rad/m}.
+  \beta_1 = k_1\sqrt{\varepsilon_{\mathrm{eff},1}} = \SI{125,6}{rad/m}.
 \end{equation}
 Imponendo $R_{in}(d_1) = Z_0 = \SI{50}{\ohm}$:
 \begin{equation}
-  d_1 = \frac{1}{\beta_1}\arcsin\sqrt{\frac{Z_0}{R_{in}(\text{bordo})}} = \SI{3,75}{mm}.
+  d_1 = \frac{1}{\beta_1}\arcsin\sqrt{\frac{Z_0}{R_{in}(\text{bordo})}} = \SI{2,88}{mm}.
 \end{equation}
 Il punto a \SI{50}{\ohm} è molto vicino al corto, come atteso per la patch a $\lambda/4$.
 Il feed giace sull'asse di simmetria della patch ($y_f = 0$).
@@ -186,17 +185,17 @@ Il feed giace sull'asse di simmetria della patch ($y_f = 0$).
 Grandezza & Simbolo & Valore \\
 \midrule
 Frequenza obiettivo & $f_1$ & \SI{2,95}{GHz} \\
-Substrato & -- & RO4725JXR, $\varepsilon_{r1}=2{,}55$, $\tan\delta=0{,}0022$ \\
+Substrato & -- & Trans-Tech D-450, $\varepsilon_{r1}=4{,}5$, $\tan\delta=0{,}0004$ \\
 Spessore & $h_1$ & \SI{1,524}{mm} \\
-Larghezza & $W_1$ & \SI{30,00}{mm} \\
-Permittività efficace & $\varepsilon_{\mathrm{eff},1}$ & 2,386 \\
-Allungamento di frangia & $\Delta L_1$ & \SI{0,772}{mm} \\
-Lunghezza & $L_1$ & \SI{15,69}{mm} \\
-Resistenza al bordo & $1/G_F$ & \SI{407}{\ohm} \\
-Feed dal corto & $d_1$ & \SI{3,75}{mm} \\
+Larghezza & $W_1$ & \SI{30,66}{mm} \\
+Permittività efficace & $\varepsilon_{\mathrm{eff},1}$ & 4,135 \\
+Allungamento di frangia & $\Delta L_1$ & \SI{0,700}{mm} \\
+Lunghezza & $L_1$ & \SI{11,80}{mm} \\
+Resistenza al bordo & $1/G_F$ & \SI{398}{\ohm} \\
+Feed dal corto & $d_1$ & \SI{2,88}{mm} \\
 Parete di corto & -- & lato $x=-L_1/2$, larga $W_1$ \\
 \midrule
-Vincoli & $L_1/\lambda_0,\; W_1/\lambda_0,\; h_1/\lambda_0$ & 0,136; 0,260; 0,013 \ ($<0{,}3$) \\
+Vincoli & $L_1/\lambda_0,\; W_1/\lambda_0,\; h_1/\lambda_0$ & 0,102; 0,266; 0,013 \ ($<0{,}3$) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -208,7 +207,7 @@ patch con lamina di corto su un bordo:
   \item \texttt{Length} $=L_1$ (asse $x$), \texttt{Width} $=W_1$ (asse $y$), \texttt{Height} $=h_1$;
   \item \texttt{ShortPinWidth} $=W_1$: parete di corto su tutto il lato $x=-L_1/2$;
   \item \texttt{FeedOffset} $=[-L_1/2+d,\;0]$: feed a distanza $d$ dal corto;
-  \item \texttt{Substrate} = \texttt{dielectric} RO4725JXR, \texttt{Conductor} = rame;
+  \item \texttt{Substrate} = \texttt{dielectric} D-450, \texttt{Conductor} = rame;
   \item piano di massa $L_g = W_g = \lambda_0 = \SI{115,4}{mm}$, grande abbastanza da
         limitare gli effetti di bordo (par.~2.1); il substrato si estende quanto la massa;
   \item mesh con lato massimo $\lambda_0/15$.
@@ -259,10 +258,10 @@ segnaposto in rosso.
 \toprule
 Grandezza & Analitico & Ottimizzato \\
 \midrule
-$L_1$ & \SI{15,69}{mm} & \dasim{L1} \\
-$W_1$ & \SI{30,00}{mm} & \SI{30,00}{mm} \\
+$L_1$ & \SI{11,80}{mm} & \dasim{L1} \\
+$W_1$ & \SI{30,66}{mm} & \SI{30,66}{mm} \\
 $h_1$ & \SI{1,524}{mm} & \SI{1,524}{mm} \\
-$d$ (feed--corto) & \SI{3,75}{mm} & \dasim{d} \\
+$d$ (feed--corto) & \SI{2,88}{mm} & \dasim{d} \\
 $f_{res}$ & \SI{2,95}{GHz} & \dasim{f1} \\
 $|S_{11}|_{\min}$ & -- & \dasim{dB} \\
 $Z_{in}(f_{res})$ & \SI{50}{\ohm} & \dasim{R + jX} \\

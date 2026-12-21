@@ -41,22 +41,21 @@ f1_target = 2.95e9;
 
 fprintf('Banda: %.2f - %.2f GHz, vincolo dimensioni < %.1f mm\n', fL/1e9, fH/1e9, Dmax_dim*1e3);
 
-%% 2) Materiale della patch driven: RO4725JXR (dati dalle foto)
-epsr1     = 2.55;
-tandelta1 = 0.0022;
-h1        = 1.524e-3;          % spessore standard RO4725JXR [m]
+%% 2) Materiale della patch driven: Trans-Tech D-450 (da catalogo)
+epsr1     = 4.5;
+tandelta1 = 0.0004;            % catalogo: < 0.0004 (si usa il massimo)
+h1        = 1.524e-3;          % spessore [m]: ASSUNZIONE, da confermare sul catalogo
 
 % Spessore massimo per non eccitare onde superficiali (modo TM0), al bordo alto
-hMAX = 0.3*c/(2*pi*fH*sqrt(epsr1));            % ~3.0 mm
+hMAX = 0.3*c/(2*pi*fH*sqrt(epsr1));            % ~2.26 mm
 fprintf('h1 = %.3f mm (limite onde superficiali %.2f mm)\n', h1*1e3, hMAX*1e3);
 assert(h1 < hMAX, 'Substrato troppo spesso: si eccitano onde superficiali');
 
 %% 3) Larghezza W1
-% NOTA: la formula del patch lambda/2, W = c/(2 f0) sqrt(2/(eps_r+1)) ~ 43.3 mm,
-% VIOLA il vincolo W < 0.3*lambda0 = 34.6 mm. Si sceglie quindi W1 a mano
-% (dispense Lez. 27: "W si puo' scegliere anche per vincoli di ingombro"),
-% lasciando margine alla parassita (W2 ~ W1) dello step 2.
-W1 = 30e-3;                                    % ~0.26*lambda0
+% Formula del patch lambda/2 (dispense Lez. 27) valutata alla frequenza di
+% risonanza f1 della driven e con la permittivita' del D-450: ~30.7 mm,
+% sotto il vincolo W < 0.3*lambda0 = 34.6 mm.
+W1 = c/(2*f1_target)*sqrt(2/(epsr1+1));        % ~0.266*lambda0
 assert(W1 < Dmax_dim, 'W1 oltre il vincolo dimensionale');
 
 %% 4) Formule analitiche della patch lambda/4 (stima iniziale)
@@ -71,7 +70,7 @@ epseff1 = (epsr1+1)/2 + (epsr1-1)/2*(1+12*h1/W1)^(-1/2);
 DeltaL1 = 0.412*h1*(epseff1+0.3)*(W1/h1+0.264)/((epseff1-0.258)*(W1/h1+0.8));
 
 % Patch lambda/4: L1 + DeltaL1 = lambda_g/4   (un solo bordo radiante)
-L1 = c/(4*f1*sqrt(epseff1)) - DeltaL1;         % ~15.7 mm
+L1 = c/(4*f1*sqrt(epseff1)) - DeltaL1;         % ~11.8 mm
 
 % Conduttanza di una slot radiante e resistenza al bordo aperto (Lez. 30):
 % Rin(lambda/4) = 1/G_F  (il patch lambda/2 aveva 1/(2 G_F))
@@ -80,7 +79,7 @@ Rr1 = 1/GF;                                    % ~400 ohm
 
 % Posizione del feed misurata DAL CORTO: Rin(d) = Rr1*sin^2(beta*d)
 beta1 = k1*sqrt(epseff1);
-d1 = asin(sqrt(Z0/Rr1))/beta1;                 % ~3.8 mm: molto vicino al corto
+d1 = asin(sqrt(Z0/Rr1))/beta1;                 % ~2.9 mm: molto vicino al corto
 
 % Altezza totale dello step 1 (solo h1)
 H = h1;
@@ -102,14 +101,14 @@ fprintf('(patch lambda/2 equivalente: L = %.2f mm -> la folded dimezza l''ingomb
 Lg = lambda0;
 Wg = lambda0;
 
-RO4725JXR = dielectric('Name','RO4725JXR','EpsilonR',epsr1,'LossTangent',tandelta1);
+D450 = dielectric('Name','TransTechD450','EpsilonR',epsr1,'LossTangent',tandelta1);
 
 makeDriven = @(L,W,d) pifa( ...
     'Length',L, 'Width',W, 'Height',h1, ...
     'GroundPlaneLength',Lg, 'GroundPlaneWidth',Wg, ...
     'ShortPinWidth',W, ...                 % parete di corto lungo tutto il lato x = -L/2
     'FeedOffset',[-L/2 + d, 0], ...        % feed a distanza d dal corto
-    'Substrate',RO4725JXR, ...
+    'Substrate',D450, ...
     'Conductor',metal('Copper'));
 
 ant = makeDriven(L1,W1,d1);
