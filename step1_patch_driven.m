@@ -12,19 +12,19 @@ lambda0 = c/fN;
 dimMax  = 0.3*lambda0;           % Limite su L, W, H: 34.6 mm
 
 fr1 = 2.95e9;                    % Risonanza obiettivo, poco sotto fH [Hz]
-lambda1 = c/fr1;
+lambda0 = c/fr1;
 
 %% Materiale: ROHACELL 31 HF (Evonik), dati a 2.5 GHz
-epsr     = 1.05;
-tandelta = 2e-4;
+epsr1     = 3.38; %RO4003C
+tandelta = 0.0021;
 
 %% Dimensioni scelte
-h = 5e-3;                        % Altezza h1 [m]
-W = 32e-3;                       % Larghezza W1 [m]
+h1 = 1.524;                        % Altezza h1 [m]
+W1 = 34.36e-3;                       % Larghezza W1 [m]
 
 %% Stima analitica di L1 e del feed
-epseff = (epsr+1)/2 + ((epsr-1)/2)/sqrt(1 + 12*h/W);
-DeltaL = 0.412*h * (epseff+0.3)*(W/h+0.264) / ((epseff-0.258)*(W/h+0.8));
+epseff = (epsr1+1)/2 + ((epsr1-1)/2)/sqrt(1 + 12*h1/W1);
+DeltaL = 0.412*h1 * (epseff+0.3)*(W1/h1+0.264) / ((epseff-0.258)*(W1/h1+0.8));
 L_an   = c/(4*fr1*sqrt(epseff)) - DeltaL;        % Un solo bordo aperto
 
 k1    = 2*pi/lambda1;
@@ -33,8 +33,8 @@ beta1 = k1*sqrt(epseff);
 d_an  = asin(sqrt(Z0*GF))/beta1;                 % Distanza feed-corto
 
 %% Valori accordati (gli unici due da ritoccare)
-L = 20.5e-3;                     % Aumenta L -> la risonanza scende
-d = 9e-3;                        % Distanza feed-corto: regola l'adattamento
+L1 = 13.59e-3;                     % Aumenta L -> la risonanza scende
+d = 3.51e-3;                        % Distanza feed-corto: regola l'adattamento
 
 fprintf('Limite dimensioni 0.3*lambda0 = %.1f mm\n', dimMax*1e3);
 fprintf('epseff = %.3f, DeltaL = %.1f mm, R al bordo = %.0f ohm\n', ...
@@ -44,12 +44,12 @@ fprintf('Feed-corto: formula %.1f mm, accordata %.1f mm\n', d_an*1e3, d*1e3);
 
 %% Antenna
 Patch = pifa;
-Patch.Length            = L;
-Patch.Width             = W;
-Patch.Height            = h;
+Patch.Length            = L1;
+Patch.Width             = W1;
+Patch.Height            = h1;
 Patch.GroundPlaneLength = lambda0;       % Massa grande (par. 2.1 della traccia)
 Patch.GroundPlaneWidth  = lambda0;
-Patch.ShortPinWidth     = W;             % Corto su tutto il lato x = -L/2
+Patch.ShortPinWidth     = W1;             % Corto su tutto il lato x = -L/2
 Patch.FeedOffset        = [-L/2 + d, 0];
 Patch.Substrate = dielectric('Name', 'ROHACELL31HF', 'EpsilonR', epsr, ...
                              'LossTangent', tandelta);
