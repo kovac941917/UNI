@@ -163,24 +163,51 @@ figure('Name', 'Geometria');
 show(ant);
 title('Patch driven + stacked con parete di corto comune');
 
-%% 6. Mesh e tempo di calcolo
-% Se il calcolo e' troppo lento usa 7e-3; per il risultato finale prova 4e-3.
-lato_mesh = 5e-3;
-figure('Name', 'Mesh');
-mesh(ant, 'MaxEdgeLength', lato_mesh);
+%% 6. Convergenza della mesh (suggerimento 5 della traccia)
+% I dielettrici sono spessi (3 e 8 mm): con triangoli da 5 mm c'e' circa uno
+% strato solo di tetraedri e il risultato puo' essere impreciso. Si ripete il
+% calcolo con mesh piu' fini: il risultato e' affidabile quando due curve
+% successive quasi coincidono.
+lati_mesh = [5e-3, 4e-3, 3e-3]; % Lato massimo della mesh [m], dal piu' largo
 
 % 13 punti in banda (fL e fH compresi) e 4 fuori banda
 freq = [2.0e9, 2.1e9, linspace(fL, fH, 13), 3.1e9, 3.2e9];
 
-tic;
-sparameters(ant, fN, Z0);       % una sola frequenza, per stimare la durata
-fprintf('Una frequenza: %.0f s. Stima per %d frequenze: %.1f minuti\n', ...
-        toc, numel(freq), toc*numel(freq)/60);
+S11_mesh = nan(numel(freq), numel(lati_mesh));
+fig_mesh = figure('Name', 'Convergenza della mesh');
+hold on; grid on;
+yline(-10, 'r--', 'HandleVisibility', 'off');
+xline(0.85, 'k:', 'HandleVisibility', 'off');
+xline(1.15, 'k:', 'HandleVisibility', 'off');
+xlabel('Frequenza normalizzata f/f_N');
+ylabel('|S_{11}| [dB]');
+title('S_{11} al variare della mesh');
 
-%% 7. Parametri S
-s      = sparameters(ant, freq, Z0);
-S11    = squeeze(rfparam(s, 1, 1));
-S11_dB = 20 * log10(abs(S11));
+for m = 1:numel(lati_mesh)
+    figure('Name', sprintf('Mesh %.0f mm', lati_mesh(m)*1e3));
+    mesh(ant, 'MaxEdgeLength', lati_mesh(m));
+    drawnow;
+
+    inizio = tic;
+    s      = sparameters(ant, freq, Z0);
+    S11    = squeeze(rfparam(s, 1, 1));
+    S11_mesh(:, m) = 20 * log10(abs(S11));
+    fprintf('Mesh %.0f mm: calcolata in %.1f minuti\n', ...
+            lati_mesh(m)*1e3, toc(inizio)/60);
+
+    % Il grafico e i dati si salvano dopo ogni mesh: se la successiva e'
+    % troppo lenta o finisce la memoria, i risultati precedenti restano
+    figure(fig_mesh);
+    plot(freq/fN, S11_mesh(:, m), '-o', 'LineWidth', 1.5, ...
+         'DisplayName', sprintf('mesh %.0f mm', lati_mesh(m)*1e3));
+    legend('Location', 'best');
+    drawnow;
+    saveas(fig_mesh, 'convergenza_mesh.png');
+    save('convergenza_mesh.mat', 'freq', 'lati_mesh', 'S11_mesh');
+end
+
+%% 7. Risultato con la mesh piu' fine
+S11_dB = S11_mesh(:, end);
 Zin    = Z0 * (1 + S11) ./ (1 - S11);   % ricavata da S11: nessun altro calcolo
 
 in_banda = freq >= fL - 1 & freq <= fH + 1;
