@@ -2,6 +2,7 @@
 % Progetto WET 2026-2027 - gruppo N = 6, banda 2.21 - 2.99 GHz
 % Parte da prova_patch_pifa.m. L'oggetto pifa ha una sola patch, quindi qui si
 % usa pcbStack (come nella sezione "stacked" di Lezione4_Patch.m).
+% Formule: Step1_DrivenPatch (solo patch inferiore) e dispense WET, lezioni 25-28 e 30.
 % Obiettivo: S11 con due minimi e sotto -10 dB in tutta la banda (Figura 3).
 clear; clc; close all;
 
@@ -27,6 +28,7 @@ W2 = 28e-3;                     % Larghezza [m]
 
 % --- Altezze ---
 h1 = 3.048e-3;                  % Massa -> driven: 2 fogli RO4350B da 1.524 mm [m]
+                                % (supera hMAX: alternativa 2.286e-3 = 1.524 + 0.762 mm)
 h2 = 8e-3;                      % Driven -> stacked: schiuma [m]
 
 % --- Dielettrici ---
@@ -39,7 +41,79 @@ tand2 = 0.0002;                 % ROHACELL 71 HF a 2.5 GHz (limite massimo)
 xf = 11e-3;                     % Distanza dal centro dei via [m]
 yf = 0;                         % Sull'asse di simmetria [m]
 
-%% 3. Dati costruttivi
+%% 3. Formule analitiche (stima iniziale)
+% Le formule danno il punto di partenza. I valori della sezione 2 vengono
+% dall'ottimizzazione, quindi non coincidono: qui sotto si vede di quanto.
+f1    = 2.95e9;                 % Risonanza obiettivo della driven (Step 1) [Hz]
+eps0  = 8.854e-12;              % Permittivita' del vuoto [F/m]
+mu0   = 4*pi*1e-7;              % Permeabilita' del vuoto [H/m]
+sigma = 5.8e7;                  % Conducibilita' del rame [S/m]
+
+% --- Banda richiesta -> fattore di qualita' massimo (dispense 86.5.2) ---
+B     = (fH - fL) / fN;                      % Banda relativa richiesta (0.30)
+Gmax  = 10^(-10/20);                         % |Gamma| a -10 dB
+S     = (1 + Gmax) / (1 - Gmax);             % VSWR corrispondente (1.925)
+QTmax = (S - 1) / (B*sqrt(S));               % QT massimo ammesso (2.22)
+
+% --- Limiti sullo spessore del substrato ---
+hMAX  = 0.3*c / (2*pi*fH*sqrt(er1));         % Onde superficiali (Step 1)
+hRIS  = 0.11 * lambda0;                      % Oltre non c'e' risonanza (dispense 86.7)
+
+% --- Patch inferiore (driven): formule dello Step 1 ---
+W1_f  = c/(2*f1) * sqrt(2/(er1 + 1));        % Larghezza da formula
+ee1   = (er1+1)/2 + (er1-1)/2 / sqrt(1 + 12*h1/W1);     % Permittivita' efficace
+dL1   = 0.412*h1 * (ee1+0.3)*(W1/h1+0.264) / ((ee1-0.258)*(W1/h1+0.8));
+L1_f  = c/(4*f1*sqrt(ee1)) - dL1;            % lambda/4: un solo bordo aperto
+f1_L1 = c/(4*sqrt(ee1)*(L1 + dL1));          % Risonanza prevista con la L1 scelta
+
+lambda1 = c/f1;
+k1    = 2*pi/lambda1;
+GF    = W1/(120*lambda1) * (1 - (k1*h1)^2/24);          % Conduttanza della slot
+Rb    = 1/GF;                                % Resistenza al bordo: una sola slot
+beta1 = k1*sqrt(ee1);
+xf_f  = asin(sqrt(Z0/Rb)) / beta1;           % Feed dal corto: Rin = Rb*sin^2(beta*d)
+
+% --- Fattori di qualita' della sola driven (dispense 86.5.1) ---
+QR    = 2*(2*pi*f1)*eps0*er1/(h1*GF/W1) * L1_f/4;       % Radiazione
+QD    = 1/tand1;                             % Dielettrico
+QC    = h1*sqrt(pi*f1*mu0*sigma);            % Conduttore
+QT    = 1/(1/QR + 1/QD + 1/QC);              % Onde superficiali trascurate
+B1    = (S - 1) / (QT*sqrt(S));              % Banda della sola driven
+
+% --- Direttivita' della sola driven (dispense 86.2 e 90.6.1) ---
+D1dB  = 10*log10(8*W1/lambda0) - 3;          % Una sola slot: 3 dB in meno
+
+% --- Patch superiore (stacked) ---
+% Le dispense (88.3) dicono solo che vede la somma dei due spessori e una
+% combinazione delle due permittivita'. Qui la combinazione e' quella di due
+% condensatori in serie: e' un'aggiunta, non una formula delle dispense.
+hT    = h1 + h2;
+er12  = hT / (h1/er1 + h2/er2);
+ee2   = (er12+1)/2 + (er12-1)/2 / sqrt(1 + 12*hT/W2);
+dL2   = 0.412*hT * (ee2+0.3)*(W2/hT+0.264) / ((ee2-0.258)*(W2/hT+0.8));
+f2_L2 = c/(4*sqrt(ee2)*(L2 + dL2));          % Risonanza prevista con la L2 scelta
+
+fprintf('--- Formule analitiche ---\n');
+fprintf('QT massimo per il %.0f%% di banda: %.2f\n', 100*B, QTmax);
+fprintf('Sola driven: QT = %.1f, banda = %.1f%% -> serve la patch stacked\n', QT, 100*B1);
+fprintf('W1:  formula %.1f mm, scelta %.1f mm\n', W1_f*1e3, W1*1e3);
+fprintf('L1:  formula %.1f mm, scelta %.1f mm (eps_eff %.2f, DeltaL %.2f mm)\n', ...
+        L1_f*1e3, L1*1e3, ee1, dL1*1e3);
+fprintf('xf:  formula %.1f mm, scelta %.1f mm (R al bordo %.0f ohm)\n', ...
+        xf_f*1e3, xf*1e3, Rb);
+fprintf('Risonanze previste prese da sole: driven %.2f GHz, stacked %.2f GHz\n', ...
+        f1_L1/1e9, f2_L2/1e9);
+fprintf('Direttivita'' stimata della sola driven: %.1f dBi\n', D1dB);
+if h1 > hMAX
+    warning('h1 = %.2f mm supera il limite per le onde superficiali (%.2f mm).', ...
+            h1*1e3, hMAX*1e3);
+end
+if hT > hRIS
+    warning('h1+h2 = %.1f mm supera 0.11*lambda0 (%.1f mm).', hT*1e3, hRIS*1e3);
+end
+fprintf('\n');
+
+%% 4. Dati costruttivi
 Lb = 34e-3;                     % Lato della scheda: massa e dielettrici [m]
 d_feed = 1.27e-3;               % Diametro del pin del connettore SMA [m]
 d_via  = 1.2e-3;                % Diametro dei via che formano la parete di corto [m]
@@ -56,7 +130,7 @@ if max([Lb, H]) >= max_dim
     warning('Le dimensioni superano il limite 0.3*lambda0.');
 end
 
-%% 4. Creazione dell'antenna
+%% 5. Creazione dell'antenna
 sub1 = dielectric('Name', 'RO4350B', 'EpsilonR', er1, ...
                   'LossTangent', tand1, 'Thickness', h1);
 sub2 = dielectric('Name', 'ROHACELL71HF', 'EpsilonR', er2, ...
@@ -89,7 +163,7 @@ figure('Name', 'Geometria');
 show(ant);
 title('Patch driven + stacked con parete di corto comune');
 
-%% 5. Mesh e tempo di calcolo
+%% 6. Mesh e tempo di calcolo
 % Se il calcolo e' troppo lento usa 7e-3; per il risultato finale prova 4e-3.
 lato_mesh = 5e-3;
 figure('Name', 'Mesh');
@@ -103,7 +177,7 @@ sparameters(ant, fN, Z0);       % una sola frequenza, per stimare la durata
 fprintf('Una frequenza: %.0f s. Stima per %d frequenze: %.1f minuti\n', ...
         toc, numel(freq), toc*numel(freq)/60);
 
-%% 6. Parametri S
+%% 7. Parametri S
 s      = sparameters(ant, freq, Z0);
 S11    = squeeze(rfparam(s, 1, 1));
 S11_dB = 20 * log10(abs(S11));
@@ -118,7 +192,7 @@ else
     fprintf('Specifica sulla banda NON rispettata: i parametri vanno ritoccati.\n');
 end
 
-%% 7. Grafici: S11, impedenza e carta di Smith
+%% 8. Grafici: S11, impedenza e carta di Smith
 fig = figure('Name', 'Risultati', 'Position', [100 100 1100 350]);
 
 subplot(1,3,1);
@@ -146,7 +220,7 @@ title('Carta di Smith (50 \Omega)');
 
 saveas(fig, 'risultati_stacked.png');
 
-%% 8. Guadagno realizzato broadside (facoltativo: aggiunge 5 frequenze)
+%% 9. Guadagno realizzato broadside (facoltativo: aggiunge 5 frequenze)
 calcola_guadagno = false;       % metti true quando S11 va bene
 if calcola_guadagno
     fg = linspace(fL, fH, 5);
