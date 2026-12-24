@@ -16,13 +16,15 @@ dimMax  = 0.3*lambda0;           % Limite su L, W, H: 34.6 mm
 fr1 = 2.95e9;                    % Risonanza obiettivo, vicina a fH [Hz]
 lambda1 = c/fr1;                 % Lunghezza d'onda a fr1
 
-%% Materiale: Rogers RO4003C
-epsr1    = 3.38;
-tandelta = 0.0021;
+%% Materiale: Rogers RO4725JXR (datasheet)
+epsr1    = 2.64;                 % Valore di progetto, 1.7-5 GHz
+tandelta = 0.0022;               % A 2.5 GHz
 
 %% Dimensioni fisse
-h1 = 1.524e-3;                   % Altezza [m]
-W1 = 34.36e-3;                   % Larghezza [m], gia' vicina al limite
+h1 = 1.542e-3;                   % Altezza [m], un foglio standard
+hMAX = 0.3*c/(2*pi*fH*sqrt(epsr1));     % Limite per le onde superficiali
+W_an = c/(2*fr1)*sqrt(2/(epsr1+1));     % Larghezza da formulario
+W1 = min(W_an, 34.5e-3);         % Limitata per restare sotto dimMax
 
 %% Stima analitica di L1 e del feed
 epseff = (epsr1+1)/2 + ((epsr1-1)/2)/sqrt(1 + 12*h1/W1);
@@ -30,12 +32,19 @@ DeltaL = 0.412*h1*(epseff+0.3)*(W1/h1+0.264)/((epseff-0.258)*(W1/h1+0.8));
 L1     = lambda1/(4*sqrt(epseff)) - DeltaL;      % Un solo bordo aperto
 
 k1    = 2*pi/lambda1;
-GF    = W1/(120*lambda1)*(1 - (k1*h1)^2/24);     % Conduttanza di una slot
+% Conduttanza della sola slot aperta: integrale di pag. 26 delle slide.
+% L'approssimazione W/(120*lambda) vale per slot larghe, qui W1 = 0.34*lambda1
+g     = @(t) (sin(k1*W1/2*cos(t))./cos(t)).^2 .* sin(t).^3;
+GF    = integral(g, 0, pi)/(120*pi^2);
 beta1 = k1*sqrt(epseff);
+D0    = (W1/lambda1)^2/(30*GF);                  % Direttivita', una sola slot
 d_an  = asin(sqrt(Z0*GF))/beta1;                 % Distanza feed-corto
 
-fprintf('Formule: epseff = %.3f, DeltaL = %.2f mm, L1 = %.2f mm, feed = %.2f mm\n', ...
-        epseff, DeltaL*1e3, L1*1e3, d_an*1e3);
+fprintf('Limite onde superficiali: h1 = %.3f mm, hMAX = %.2f mm\n', h1*1e3, hMAX*1e3);
+fprintf('W1: formula %.1f mm, usata %.1f mm (limite %.1f mm)\n', ...
+        W_an*1e3, W1*1e3, dimMax*1e3);
+fprintf('Formule: epseff = %.3f, DeltaL = %.2f mm, L1 = %.2f mm, R al bordo = %.0f ohm, feed = %.2f mm, D0 = %.1f dB\n', ...
+        epseff, DeltaL*1e3, L1*1e3, 1/GF, d_an*1e3, 10*log10(D0));
 
 %% Antenna di partenza
 d = 3.9e-3;                      % Distanza feed-corto gia' accettata dalla mesh
@@ -49,7 +58,7 @@ Patch.GroundPlaneLength = lambda0;     % Massa grande (par. 2.1)
 Patch.GroundPlaneWidth  = lambda0;
 Patch.ShortPinWidth     = W1;          % Corto su tutto il lato x = -L1/2
 Patch.FeedOffset        = [-L1/2 + d, 0];
-Patch.Substrate = dielectric('Name', 'RO4003C', 'EpsilonR', epsr1, ...
+Patch.Substrate = dielectric('Name', 'RO4725JXR', 'EpsilonR', epsr1, ...
                              'LossTangent', tandelta, 'Thickness', h1);
 Patch.Conductor = metal('Copper');
 
@@ -73,7 +82,7 @@ end
 
 %% Ottimizzazione 2: il feed regola l'adattamento
 % Avvicinando il feed al corto la resistenza d'ingresso scende
-d_prova = [3.9 3.5 3.2 2.9]*1e-3;
+d_prova = [3.9 3.7 3.5 3.3]*1e-3;
 f_d     = 2.90e9:0.01e9:3.00e9;
 S11_d   = nan(1, numel(d_prova));
 
