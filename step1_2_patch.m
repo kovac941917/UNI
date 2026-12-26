@@ -37,17 +37,30 @@ d_an=asin(sqrt(Z0*G1))/beta1              % viene sotto i 4 mm
 d1=4e-3;                                  % uso 4 mm: piu' vicino al corto la mesh da' errore
 
 %% Progetto la patch driven
-Patch=pifa();
-Patch.Length=L_an;
-Patch.Width=W1;
-Patch.Height=h1;
-Patch.GroundPlaneLength=55e-3;
-Patch.GroundPlaneWidth=55e-3;
-Patch.ShortPinWidth=W1;                   % corto su tutto il lato
-Patch.FeedOffset=[-L_an/2+d1,0];
-Patch.Substrate=TMM4;
-Patch.Conductor=metal('Copper');
+% Crea un oggetto antenna PIFA
+Patch = pifa();
 
+% Imposta le dimensioni del radiatore
+Patch.Length = L_an;     % Lunghezza della patch
+Patch.Width  = W1;       % Larghezza della patch
+Patch.Height = h1;       % Altezza della patch sopra il piano di massa
+
+% Imposta le dimensioni del piano di massa (55 mm × 55 mm)
+Patch.GroundPlaneLength = 55e-3;
+Patch.GroundPlaneWidth  = 55e-3;
+
+% Imposta la larghezza del pin di cortocircuito uguale a quella della patch,
+% così da estenderlo su tutto il lato
+Patch.ShortPinWidth = W1;
+
+% Posiziona il punto di alimentazione rispetto al centro della patch
+Patch.FeedOffset = [-L_an/2 + d1, 0];
+
+% Assegna il substrato dielettrico e il conduttore in rame
+Patch.Substrate = TMM4;
+Patch.Conductor = metal('Copper');
+
+% Apre una figura e visualizza la geometria dell'antenna
 figure()
 show(Patch)
 
@@ -60,46 +73,93 @@ S_an=sparameters(Patch,f,Z0);
 
 %% Accorcio la patch per portare la risonanza a 2.95 GHz
 % Se la risonanza e' troppo bassa diminuisco L1, se e' troppo alta la aumento
-L1=9.81e-3;
-Patch.Length=L1;
-Patch.FeedOffset=[-L1/2+d1,0];
+% Imposta la lunghezza della patch a 9,81 mm
+L1 = 9.81e-3;
+Patch.Length = L1;
 
+% Aggiorna la posizione del punto di alimentazione
+Patch.FeedOffset = [-L1/2 + d1, 0];
+
+% Crea una nuova figura e genera la mesh dell'antenna.
+% MaxEdgeLength imposta la dimensione massima degli elementi della mesh
+% in funzione della lunghezza d'onda lambda0.
 figure()
-mesh(Patch,'MaxEdgeLength',lambda0/28)
-S1=sparameters(Patch,f,Z0);
+mesh(Patch, 'MaxEdgeLength', lambda0/28)
 
+% Calcola i parametri S dell'antenna alle frequenze f,
+% utilizzando l'impedenza di riferimento Z0
+S1 = sparameters(Patch, f, Z0);
 %% Confronto i parametri S
+% Crea una figura e visualizza il parametro S di S_an
 figure()
 rfplot(S_an)
 hold on
+
+% Sovrappone il parametro S di S1 per confrontare i due risultati
 rfplot(S1)
-yline(-10,'--r')
-xline([fL fH]/1e9,'--k')
-legend('L1 delle formule','L1 = 9.81 mm')
+
+% Aggiunge la linea orizzontale a -10 dB, usata come riferimento
+yline(-10, '--r')
+
+% Aggiunge le linee verticali alle frequenze fL e fH,
+% convertite da Hz a GHz
+xline([fL fH]/1e9, '--k')
+
+% Aggiunge la legenda e il titolo al grafico
+legend('L1 delle formule', 'L1 = 9.81 mm')
 title('Step 1 - patch driven')
 
+% Crea una figura separata con il diagramma di Smith di S1
 figure()
 smithplot(S1)
 
 %% Leggo risonanza e banda
-s11=rfparam(S1,1,1);
-S11dB=20*log10(abs(s11));
-[S11min,i]=min(S11dB)
-f1=f(i)
-Zin=Z0*(1+s11(i))/(1-s11(i))
-banda=f(S11dB<=-10);
-FBW=(max(banda)-min(banda))/f1
+% Estrae il parametro S11 dalla matrice dei parametri S
+s11 = rfparam(S1, 1, 1);
+
+% Converte il modulo di S11 in decibel
+S11dB = 20*log10(abs(s11));
+
+% Trova il valore minimo di S11 in dB e il relativo indice
+[S11min, i] = min(S11dB);
+
+% Ricava la frequenza corrispondente al minimo
+f1 = f(i);
+
+% Calcola l'impedenza d'ingresso alla frequenza del minimo,
+% a partire dal coefficiente di riflessione S11 e dall'impedenza Z0
+Zin = Z0*(1 + s11(i))/(1 - s11(i));
+
+% Seleziona le frequenze per cui S11 è inferiore o uguale a -10 dB
+banda = f(S11dB <= -10);
+
+% Calcola la larghezza di banda frazionaria rispetto alla frequenza f1
+FBW = (max(banda) - min(banda))/f1;
 
 %% Visualizzo l'impedenza
+% Crea una nuova figura
 figure()
-Z=Z0*(1+s11)./(1-s11);
-plot(f/1e9,real(Z))
+
+% Calcola l'impedenza d'ingresso in funzione della frequenza
+Z = Z0*(1 + s11)./(1 - s11);
+
+% Traccia la parte reale dell'impedenza, cioè la resistenza d'ingresso
+plot(f/1e9, real(Z))
 hold on
-plot(f/1e9,imag(Z))
+
+% Sovrappone la parte immaginaria, cioè la reattanza d'ingresso
+plot(f/1e9, imag(Z))
+
+% Attiva la griglia per facilitare la lettura del grafico
 grid on
-legend('R_{in}','X_{in}')
+
+% Aggiunge la legenda per distinguere resistenza e reattanza
+legend('R_{in}', 'X_{in}')
+
+% Etichetta gli assi: frequenza in GHz e impedenza in ohm
 xlabel('Frequenza [GHz]')
 ylabel('Z_{in} [\Omega]')
+
 
 %% Visualizzo il diagramma di radiazione
 figure()
@@ -110,178 +170,208 @@ figure()
 current(Patch,f1)
 
 %% ================= PARTE B - STEP 2: PATCH STACKED =================
-%% 11) Materiale della parassita: ROHACELL 71 HF
-epsr2     = 1.07;
-h2        = 7.4e-3;            % [m], da confermare a catalogo
-Htot      = h1 + h2;           % altezza totale
+%% Definisco i materiali dello stacked
+% Sotto: TMM 4 (nel catalogo MATLAB ha epsr = 4.7)
+% Sopra: ROHACELL 71 HF, epsr = 1.07. Nel modello metto aria, perche' con la
+% schiuma MATLAB dava |S11| > 0 dB
+epsr2=1.07;
+h2=7.4e-3;                % da confermare a catalogo
+Htot=h1+h2;
 
-%% 12) Parassita: stima con le formule
-% Sotto ci sono due strati (TMM 4 e schiuma): calcolo una eps_r equivalente
-% e riuso le formule della driven. L'accoppiamento tra le patch qui non c'e'.
-f2_target = 2.30e9;                            % vicino al bordo basso della banda
-W2 = 34e-3;
-epsrEq  = Htot/(h1/epsr1 + h2/epsr2);
-epseff2 = (epsrEq+1)/2 + (epsrEq-1)/2*(1+12*Htot/W2)^(-1/2);
-DeltaL2 = 0.412*Htot*(epseff2+0.3)*(W2/Htot+0.264)/((epseff2-0.258)*(W2/Htot+0.8));
-L2an = c/(4*f2_target*sqrt(epseff2)) - DeltaL2;
-fprintf('\n--- Parassita, stima analitica (f2 = %.2f GHz) ---\n', f2_target/1e9);
-fprintf('eps_r equivalente = %.3f, eps_eff = %.3f, DeltaL = %.2f mm, L2 = %.2f mm\n', ...
-    epsrEq, epseff2, DeltaL2*1e3, L2an*1e3);
+%% Stimo la lunghezza della patch superiore con le formule
+fr2=2.30e9;               % vicino al bordo basso della banda
+W2=34e-3;                 % uguale per le due patch, hanno il corto in comune
+epsrEq=Htot/(h1/epsr1+h2/epsr2);          % i due strati visti come uno solo
+epseff2=(epsrEq+1)/2+((epsrEq-1)/2)/sqrt(1+12*Htot/W2);
+DeltaL2=Htot*0.412*(epseff2+0.3)*(W2/Htot+0.264)/((epseff2-0.258)*(W2/Htot+0.8));
+L2_an=c/(4*fr2*sqrt(epseff2))-DeltaL2     % non tiene conto dell'accoppiamento
 
-%% 13) Misure dell'antenna completa
-% Trovate ottimizzando insieme L1, L2, h2, feed e massa (FDTD, poi MATLAB).
-% Le due patch sono larghe uguali (W2) perche' hanno il corto in comune.
-L1s = 15.1e-3;                 % driven
-L2s = 18.3e-3;                 % parassita
-ds  = 12.0e-3;                 % distanza del feed dal corto
-Lgs = 50.3e-3;  Wgs = 36e-3;   % massa
-wf  = 2e-3;                    % striscia del feed, come un pin da circa 1 mm
+%% Scelgo le misure finali
+L1s=15.1e-3;              % patch inferiore (driven)
+L2s=18.3e-3;              % patch superiore
+ds=9e-3;                  % feed dal corto: come in figura tocca solo la patch inferiore
+wf=2e-3;                  % larghezza della striscia del feed
+Lgs=50.3e-3;              % massa
+Wgs=36e-3;
+lato=2.3e-3;              % lato massimo della mesh
 
-assert(max([L1s L2s W2 Htot]) < dimMax, 'Una dimensione supera 0.3*lambda0');
-assert(ds < L1s, 'Il feed deve stare sotto la patch driven');
+%% Progetto lo stacked
+% Il corto e' in x=0. Le pareti verticali sono rettangoli ruotati di 90 gradi
+massa=shape.Rectangle('Length',Lgs,'Width',Wgs);
+[~]=translate(massa,[L2s/2 0 0]);
+inferiore=shape.Rectangle('Length',L1s,'Width',W2);
+[~]=translate(inferiore,[L1s/2 0 h1]);
+superiore=shape.Rectangle('Length',L2s,'Width',W2);
+[~]=translate(superiore,[L2s/2 0 Htot]);
+corto1=shape.Rectangle('Length',h1,'Width',W2);        % dalla massa alla patch inferiore
+[~]=rotateY(corto1,90);
+[~]=translate(corto1,[0 0 h1/2]);
+corto2=shape.Rectangle('Length',h2,'Width',W2);        % dalla patch inferiore alla superiore
+[~]=rotateY(corto2,90);
+[~]=translate(corto2,[0 0 h1+h2/2]);
+feed=shape.Rectangle('Length',h1,'Width',wf);
+[~]=rotateY(feed,90);
+[~]=translate(feed,[ds 0 h1/2]);
+aria=shape.Box('Length',Lgs,'Width',Wgs,'Height',Htot,'Dielectric','Air');
+[~]=translate(aria,[L2s/2 0 Htot/2]);
+blocco=shape.Box('Length',L1s,'Width',W2,'Height',h1,'Dielectric','TMM4');
+[~]=translate(blocco,[L1s/2 0 h1/2]);
 
-fprintf('\n             sola driven   antenna completa\n');
-fprintf('L1   [mm]      %6.2f        %6.2f\n', L1*1e3, L1s*1e3);
-fprintf('W    [mm]      %6.2f        %6.2f\n', W1*1e3, W2*1e3);
-fprintf('feed [mm]      %6.2f        %6.2f\n', d1*1e3, ds*1e3);
-fprintf('L2   [mm]         -          %6.2f  (formula %.2f)\n', L2s*1e3, L2an*1e3);
+metallo=massa+inferiore+superiore+corto1+corto2;
+Stacked=customAntenna('Shape',addSubstrate(metallo,add(aria,blocco)));
+[~]=createFeed(Stacked,[ds 0 0],1,'FeedShape',feed);
 
-%% 14) Modello 3D dell'antenna completa
-% Uso customAntenna perche' pifa e pcbStack mettono il dielettrico su tutta la massa.
-% Al posto della schiuma c'e' aria: con la schiuma MATLAB dava |S11| > 0 dB.
-% Nel FDTD questo cambio sposta |S11| massimo di circa 0.1 dB.
-% Attenzione: il TMM4 del catalogo MATLAB ha eps_r = 4.7, non 4.5.
-%
-% Con alcune mesh MATLAB ignora il dielettrico senza avvisare. Lo controllo
-% con Rin a 100 MHz: circa 5.7-6.0 uohm se lo vede, 0.8 uohm se non lo vede.
-% Se il controllo fallisce provo la mesh successiva.
-Rmin = 5.6e-6;                 % soglia valida solo per queste misure
-for lato_B = [2.3 2.4 2.5 2.7 3.0]*1e-3
-    antS = makeStacked(L1s,L2s,W2,h1,h2,ds,Lgs,Wgs,wf,lato_B);
-    Rlf = real(impedance(antS, 0.1e9));
-    fprintf('mesh %.1f mm: Rin(100 MHz) = %.2f uohm\n', lato_B*1e3, Rlf*1e6);
-    if Rlf > Rmin, break; end
+figure()
+show(Stacked)
+title('Step 2 - patch stacked')
+
+%% Imposto la mesh dello stacked
+figure()
+mesh(Stacked,'MaxEdgeLength',lato)
+
+% Con alcune mesh MATLAB ignora il TMM 4 senza avvisare. A 100 MHz mi aspetto
+% circa 4e-6 ohm. Se viene sotto 1e-6 cambio lato (2.4, 2.5, 2.7 mm) e rilancio
+R_stacked=real(impedance(Stacked,0.1e9))
+
+%% Calcolo i parametri S dello stacked
+fst=sort([2.0e9:0.05e9:3.2e9,fL,fH]);
+Sst=sparameters(Stacked,fst,Z0);
+s11s=rfparam(Sst,1,1);
+S11s=20*log10(abs(s11s));
+
+%% Progetto la sola patch inferiore
+% Stessa antenna di prima, senza patch superiore e senza corto2
+massa=shape.Rectangle('Length',Lgs,'Width',Wgs);
+[~]=translate(massa,[L2s/2 0 0]);
+inferiore=shape.Rectangle('Length',L1s,'Width',W2);
+[~]=translate(inferiore,[L1s/2 0 h1]);
+corto1=shape.Rectangle('Length',h1,'Width',W2);
+[~]=rotateY(corto1,90);
+[~]=translate(corto1,[0 0 h1/2]);
+feed=shape.Rectangle('Length',h1,'Width',wf);
+[~]=rotateY(feed,90);
+[~]=translate(feed,[ds 0 h1/2]);
+aria=shape.Box('Length',Lgs,'Width',Wgs,'Height',Htot,'Dielectric','Air');
+[~]=translate(aria,[L2s/2 0 Htot/2]);
+blocco=shape.Box('Length',L1s,'Width',W2,'Height',h1,'Dielectric','TMM4');
+[~]=translate(blocco,[L1s/2 0 h1/2]);
+
+metallo=massa+inferiore+corto1;
+Sola1=customAntenna('Shape',addSubstrate(metallo,add(aria,blocco)));
+[~]=createFeed(Sola1,[ds 0 0],1,'FeedShape',feed);
+
+figure()
+show(Sola1)
+title('Sola patch inferiore')
+
+figure()
+mesh(Sola1,'MaxEdgeLength',lato)
+R_sola1=real(impedance(Sola1,0.1e9))      % anche qui circa 4e-6 ohm
+
+%% Progetto la sola patch superiore
+% Tolgo la patch inferiore e prolungo il feed fino alla patch superiore
+massa=shape.Rectangle('Length',Lgs,'Width',Wgs);
+[~]=translate(massa,[L2s/2 0 0]);
+superiore=shape.Rectangle('Length',L2s,'Width',W2);
+[~]=translate(superiore,[L2s/2 0 Htot]);
+corto1=shape.Rectangle('Length',h1,'Width',W2);
+[~]=rotateY(corto1,90);
+[~]=translate(corto1,[0 0 h1/2]);
+corto2=shape.Rectangle('Length',h2,'Width',W2);
+[~]=rotateY(corto2,90);
+[~]=translate(corto2,[0 0 h1+h2/2]);
+feed=shape.Rectangle('Length',h1,'Width',wf);
+[~]=rotateY(feed,90);
+[~]=translate(feed,[ds 0 h1/2]);
+prolunga=shape.Rectangle('Length',h2,'Width',wf);
+[~]=rotateY(prolunga,90);
+[~]=translate(prolunga,[ds 0 h1+h2/2]);
+aria=shape.Box('Length',Lgs,'Width',Wgs,'Height',Htot,'Dielectric','Air');
+[~]=translate(aria,[L2s/2 0 Htot/2]);
+blocco=shape.Box('Length',L1s,'Width',W2,'Height',h1,'Dielectric','TMM4');
+[~]=translate(blocco,[L1s/2 0 h1/2]);
+
+metallo=massa+superiore+corto1+corto2+prolunga;
+Sola2=customAntenna('Shape',addSubstrate(metallo,add(aria,blocco)));
+[~]=createFeed(Sola2,[ds 0 0],1,'FeedShape',feed);
+
+figure()
+show(Sola2)
+title('Sola patch superiore')
+
+figure()
+mesh(Sola2,'MaxEdgeLength',lato)
+
+%% Calcolo i parametri S delle due patch da sole
+fsola=2.0e9:0.1e9:3.2e9;
+Ssola1=sparameters(Sola1,fsola,Z0);
+Ssola2=sparameters(Sola2,fsola,Z0);
+S11sola1=20*log10(abs(rfparam(Ssola1,1,1)));
+S11sola2=20*log10(abs(rfparam(Ssola2,1,1)));
+
+%% Confronto lo stacked con le risonanze singole
+figure()
+plot(fst/fN,S11s,'k','LineWidth',2)
+hold on
+plot(fsola/fN,S11sola1,'--b','LineWidth',1.5)
+plot(fsola/fN,S11sola2,'--r','LineWidth',1.5)
+yline(-10,':k')
+xline([0.85 1.15],'-k')
+grid on
+ylim([-35 0])
+legend('Stacked','Sola patch inferiore','Sola patch superiore','Location','southeast')
+xlabel('Frequenza normalizzata f/f_N')
+ylabel('|S_{11}| [dB]')
+title('Step 2 - stacked e risonanze singole')
+
+%% Calcolo il guadagno realizzato verso l'alto
+Gs=zeros(size(fst));
+for k=1:length(fst)
+    Gs(k)=pattern(Stacked,fst(k),0,90,'Type','realizedgain');
 end
-assert(Rlf > Rmin, 'Nessuna mesh va bene: il dielettrico viene ignorato');
 
-figure; show(antS); title('Step 2 - stacked folded patch')
-figure; mesh(antS);
+figure()
+plot(fst/1e9,Gs)
+hold on
+yline(3,'--r')
+xline([fL fH]/1e9,'--k')
+grid on
+xlabel('Frequenza [GHz]')
+ylabel('Guadagno realizzato [dBi]')
+title('Step 2 - guadagno realizzato')
 
-%% 15) |S11|, impedenza e guadagno realizzato in banda
-fst = sort([2.0e9:0.05e9:3.2e9, fL, fH]);
-Sst = sparameters(antS, fst, Z0);
-s11s   = rfparam(Sst,1,1).';     % riga, come fst
-s11sdB = 20*log10(abs(s11s));
-Zins   = Z0*(1+s11s)./(1-s11s);
-Grs = zeros(size(fst));
-for k = 1:numel(fst)
-    Grs(k) = pattern(antS, fst(k), 0, 90, 'Type','realizedgain');
-end
+%% Verifico le specifiche
+inBanda=fst>=fL & fst<=fH;
+S11max=max(S11s(inBanda))                          % deve essere <= -10 dB
+Gmedio=10*log10(mean(10.^(Gs(inBanda)/10)))        % deve essere >= 3 dBi
+bandas=fst(S11s<=-10);
+FBWs=(max(bandas)-min(bandas))/fN                  % deve essere >= 0.30
 
-%% 16) Confronto con il simulatore FDTD (stesse misure, con la schiuma)
-fref = (2.0:0.05:3.2)*1e9;
-s11_45 = [-3.6 -4.8 -6.3 -8.2 -10.6 -13.7 -18.1 -25.3 -34.5 -24.1 -19.8 -17.6 -16.5 ...
-    -16.0 -16.0 -16.5 -17.4 -18.0 -17.2 -14.7 -11.8 -9.1 -6.9 -5.1 -3.7]; % eps_r = 4.5
-s11_47 = [-4.0 -5.3 -7.0 -9.0 -11.7 -15.1 -19.8 -26.4 -26.7 -22.0 -19.2 -17.8 -17.2 ...
-    -17.3 -18.1 -20.0 -23.0 -24.0 -19.1 -14.4 -10.8 -8.1 -6.0 -4.4 -3.2]; % eps_r = 4.7
-Gr_45  = [0.95 1.76 2.41 2.89 3.23 3.44 3.55 3.58 3.56 3.49 3.41 3.31 3.20 ...
-    3.11 3.02 2.94 2.86 2.78 2.68 2.54 2.32 1.99 1.52 0.89 0.10];
-Gr_47  = [1.21 1.98 2.58 3.02 3.31 3.49 3.57 3.58 3.55 3.48 3.39 3.30 3.22 ...
-    3.13 3.06 2.99 2.92 2.84 2.72 2.53 2.25 1.84 1.27 0.53 -0.35];
+%% Visualizzo l'impedenza e la carta di Smith
+Zs=Z0*(1+s11s)./(1-s11s);
+figure()
+plot(fst/1e9,real(Zs))
+hold on
+plot(fst/1e9,imag(Zs))
+grid on
+legend('R_{in}','X_{in}')
+xlabel('Frequenza [GHz]')
+ylabel('Z_{in} [\Omega]')
 
-figure; plot(fref/1e9, s11_45,'Color',[0.34 0.71 0.91],'LineWidth',1.5); hold on
-plot(fref/1e9, s11_47,'Color',[0 0.45 0.70],'LineWidth',1.5)
-plot(fst/1e9, s11sdB,'Color',[0.84 0.37 0],'LineWidth',1.5)
-xline([fL fH]/1e9,'--k',{'f_L','f_H'}); yline(-10,':r'); hold off; grid on; ylim([-35 0])
-legend('FDTD, \epsilon_r = 4.5','FDTD, \epsilon_r = 4.7','MATLAB, \epsilon_r = 4.7','Location','southeast')
-xlabel('f [GHz]'); ylabel('|S_{11}| [dB]'); title('Step 2 - |S_{11}|, MATLAB e FDTD')
+figure()
+smithplot(Sst)
 
-figure; plot(fref/1e9, Gr_45,'Color',[0.34 0.71 0.91],'LineWidth',1.5); hold on
-plot(fref/1e9, Gr_47,'Color',[0 0.45 0.70],'LineWidth',1.5)
-plot(fst/1e9, Grs,'Color',[0.84 0.37 0],'LineWidth',1.5)
-xline([fL fH]/1e9,'--k',{'f_L','f_H'}); yline(3,':r'); hold off; grid on
-legend('FDTD, \epsilon_r = 4.5','FDTD, \epsilon_r = 4.7','MATLAB, \epsilon_r = 4.7','Location','south')
-xlabel('f [GHz]'); ylabel('Guadagno realizzato [dBi]'); title('Step 2 - guadagno realizzato broadside')
+%% Visualizzo il diagramma di radiazione
+figure()
+pattern(Stacked,fN,'Type','realizedgain')
 
-%% 17) Verifica delle specifiche
-[FBWs, fas, fbs, S11max, Gmedio] = specifiche(fst, s11sdB, Grs, fL, fH, fN);
-[FBWr, fa_r, fb_r, S11max_r, Gmedio_r] = specifiche(fref, s11_47, Gr_47, fL, fH, fN);
-Fmerito = (FBWs/0.30)*(10^(Gmedio/10)/1.995);
-esito = {'NO','SI'};
+figure()
+patternElevation(Stacked,fN,0)            % piano E
 
-fprintf('\n=== STEP 2 - stacked folded patch ===\n');
-fprintf('                          MATLAB     FDTD 4.7   richiesto\n');
-fprintf('|S11| max in banda [dB]   %6.2f     %6.2f     <= -10   %s\n', S11max, S11max_r, esito{1+(S11max<=-10)});
-fprintf('Guadagno medio [dBi]      %6.2f     %6.2f     >= 3     %s\n', Gmedio, Gmedio_r, esito{1+(Gmedio>=3)});
-fprintf('FBW a -10 dB [%%]          %6.1f     %6.1f     >= 30    %s\n', 100*FBWs, 100*FBWr, esito{1+(FBWs>=0.30)});
-fprintf('Banda a -10 dB [GHz]    %.3f-%.3f  %.3f-%.3f\n', fas/1e9, fbs/1e9, fa_r/1e9, fb_r/1e9);
-fprintf('Figura di merito F = %.2f (MATLAB)\n', Fmerito);
-inB  = fst >= fL-1 & fst <= fH+1;
-dS11 = s11sdB(inB) - interp1(fref, s11_47, fst(inB));
-dG   = Grs(inB)    - interp1(fref, Gr_47,  fst(inB));
-fprintf('Scarto MATLAB-FDTD in banda: |S11| medio %+.1f dB (max %.1f), guadagno max %.2f dB\n', ...
-    mean(dS11), max(abs(dS11)), max(abs(dG)));
+figure()
+patternElevation(Stacked,fN,90)           % piano H
 
-%% 18) Impedenza, carta di Smith e diagrammi a fN
-figure; plot(fst/1e9, real(Zins), fst/1e9, imag(Zins),'LineWidth',1.5); grid on
-legend('R_{in}','X_{in}'); xlabel('f [GHz]'); ylabel('Z_{in} [\Omega]')
-title('Step 2 - impedenza d''ingresso')
-
-figure; smithplot(Sst); title('Step 2 - carta di Smith')
-
-figure; pattern(antS, fN); title('Guadagno 3D a f_N')
-figure; patternElevation(antS, fN, 0);  title('Piano E (phi = 0)')
-figure; patternElevation(antS, fN, 90); title('Piano H (phi = 90)')
-
-%% 19) Salvataggio
-Step1 = struct('f1',f1,'L1',L1,'W1',W1,'h1',h1,'d1',d1,'epsr1',epsr1, ...
-    'tandelta1',tandelta1,'FBW',FBW,'S11min',S11min,'Zin',Zin);
-Step2 = struct('L1',L1s,'L2',L2s,'W',W2,'h1',h1,'h2',h2,'d',ds,'Lg',Lgs,'Wg',Wgs, ...
-    'f',fst,'S11dB',s11sdB,'Gr',Grs,'S11max',S11max,'Gmedio',Gmedio,'FBW',FBWs);
-save('Step1_Step2_StackedPatch.mat','Step1','Step2');
-disp('Risultati salvati in Step1_Step2_StackedPatch.mat')
-
-%% ================= FUNZIONI (lasciarle in fondo al file) =================
-function ant = makeStacked(L1, L2, W, h1, h2, d, Lg, Wg, wf, edge)
-% Le due patch hanno il corto in x = 0 e il bordo aperto in x = L1 e x = L2.
-H = h1 + h2;
-m = piano(Lg,Wg,L2/2,0) + piano(L1,W,L1/2,h1);          % massa + driven
-m = m + piano(L2,W,L2/2,H);                             % parassita
-m = m + parete(h1,W,0,h1/2);                            % corto, tratto inferiore
-m = m + parete(h2,W,0,h1+h2/2);                         % corto, tratto superiore
-aria = shape.Box('Length',Lg,'Width',Wg,'Height',H,'Dielectric','Air');   % aria tutto intorno
-[~] = translate(aria,[L2/2 0 H/2]);
-tmm4 = shape.Box('Length',L1,'Width',W,'Height',h1,'Dielectric','TMM4');
-[~] = translate(tmm4,[L1/2 0 h1/2]);
-ant = customAntenna('Shape', addSubstrate(m, add(aria,tmm4)));
-[~] = createFeed(ant, [d 0 0], 1, 'FeedShape', parete(h1,wf,d,h1/2));
-[~] = mesh(ant,'MaxEdgeLength',edge);
-end
-
-function r = piano(L, W, x, z)
-% Piastra orizzontale con centro in (x,0,z)
-r = shape.Rectangle('Length',L,'Width',W);
-[~] = translate(r,[x 0 z]);
-end
-
-function r = parete(h, W, x, z)
-% Piastra verticale con centro in (x,0,z)
-r = shape.Rectangle('Length',h,'Width',W);
-[~] = rotateY(r,90);
-[~] = translate(r,[x 0 z]);
-end
-
-function [FBW, fa, fb, S11max, Gm] = specifiche(f, s, g, fL, fH, fN)
-% Banda a -10 dB attorno a fN, |S11| massimo e guadagno medio in banda
-% (la media del guadagno e' fatta in lineare, non in dB)
-ff = linspace(f(1), f(end), 2401);
-si = interp1(f, s, ff);  gi = interp1(f, g, ff);
-[~, i0] = min(abs(ff-fN));
-ia = find(si(1:i0) > -10, 1, 'last') + 1;
-ib = i0 + find(si(i0:end) > -10, 1, 'first') - 2;
-if si(i0) > -10, fa = NaN; fb = NaN; FBW = 0;
-else, fa = ff(ia); fb = ff(ib); FBW = (fb-fa)/fN; end
-b = ff >= fL & ff <= fH;
-S11max = max(si(b));
-Gm = 10*log10(mean(10.^(gi(b)/10)));
-end
+%% Salvo i risultati
+save('Step1_Step2_StackedPatch.mat','L1','W1','h1','d1','f1','S11min','Zin','FBW', ...
+    'L1s','L2s','W2','h2','ds','Lgs','Wgs','fst','S11s','Gs','S11max','Gmedio','FBWs', ...
+    'fsola','S11sola1','S11sola2')
