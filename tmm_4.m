@@ -275,3 +275,97 @@ title('Step 2 - seconda risonanza al variare di W2')
 %% Salvo i risultati
 save('tmm_4.mat','L1','W1','h1','d1','f1','S11min','Zin','FBW','L2','W2','h2','epsr2', ...
     'fst','S11s','Zs','f2','R2','L2v','f2L','W2v','f2W')
+
+%% ================= PARTE C - RISONANZE DELLO STACKED (driven + parasitic) =================
+% Basta aver eseguito i blocchi iniziali di costanti e materiale (parte A):
+% la parte B non serve.
+% Qui i dielettrici stanno solo sotto le patch (customAntenna) e L1 < L2.
+% Misure trovate con il mio simulatore, con feed e L1 diversi dallo step 1
+%% Scelgo le misure
+L1c=15.1e-3;              % patch inferiore (driven)
+L2c=18.3e-3;              % patch superiore (parasitic)
+Wc=34e-3;
+h2c=7.4e-3;
+dsc=9e-3;                 % feed dal corto, tocca solo la patch inferiore
+wf=2e-3;                  % larghezza della striscia del feed
+Lgs=50.3e-3;
+Wgs=36e-3;
+Hc=h1+h2c;
+
+%% Progetto lo stacked
+% Sotto TMM 4, sopra aria al posto della schiuma (nel modello cambia poco)
+massa=shape.Rectangle('Length',Lgs,'Width',Wgs);
+[~]=translate(massa,[L2c/2 0 0]);
+inferiore=shape.Rectangle('Length',L1c,'Width',Wc);
+[~]=translate(inferiore,[L1c/2 0 h1]);
+superiore=shape.Rectangle('Length',L2c,'Width',Wc);
+[~]=translate(superiore,[L2c/2 0 Hc]);
+corto1=shape.Rectangle('Length',h1,'Width',Wc);
+[~]=rotateY(corto1,90);
+[~]=translate(corto1,[0 0 h1/2]);
+corto2=shape.Rectangle('Length',h2c,'Width',Wc);
+[~]=rotateY(corto2,90);
+[~]=translate(corto2,[0 0 h1+h2c/2]);
+feed=shape.Rectangle('Length',h1,'Width',wf);
+[~]=rotateY(feed,90);
+[~]=translate(feed,[dsc 0 h1/2]);
+aria=shape.Box('Length',Lgs,'Width',Wgs,'Height',Hc,'Dielectric','Air');
+[~]=translate(aria,[L2c/2 0 Hc/2]);
+blocco=shape.Box('Length',L1c,'Width',Wc,'Height',h1,'Dielectric','TMM4');
+[~]=translate(blocco,[L1c/2 0 h1/2]);
+
+metallo=massa+inferiore+superiore+corto1+corto2;
+Completa=customAntenna('Shape',addSubstrate(metallo,add(aria,blocco)));
+[~]=createFeed(Completa,[dsc 0 0],1,'FeedShape',feed);
+
+figure()
+show(Completa)
+title('Driven + parasitic')
+
+figure()
+mesh(Completa,'MaxEdgeLength',2.3e-3)
+
+% Deve venire circa 4e-6 ohm. Se e' sotto 1e-6 MATLAB sta ignorando il TMM 4:
+% cambio il lato della mesh (2.4, 2.5, 2.7 mm) e rilancio
+R_completa=real(impedance(Completa,0.1e9))
+
+%% Calcolo i parametri S
+fc=sort([2.0e9:0.05e9:3.2e9,fL,fH]);
+Sc=sparameters(Completa,fc,Z0);
+s11c=rfparam(Sc,1,1);
+S11c=20*log10(abs(s11c(:)))';
+Zc=Z0*(1+s11c(:))./(1-s11c(:));
+
+%% Trovo le frequenze di risonanza
+% Sono i minimi di |S11|: punti piu' bassi dei due vicini e sotto -10 dB
+k=find(S11c(2:end-1)<S11c(1:end-2) & S11c(2:end-1)<=S11c(3:end) & S11c(2:end-1)<-10)+1;
+f_ris=fc(k)/1e9           % [GHz]
+
+%% Grafico delle risonanze
+figure()
+plot(fc/1e9,S11c,'k','LineWidth',2)
+hold on
+plot(f_ris,S11c(k),'or','LineWidth',2)
+for n=1:length(k)
+    text(f_ris(n),S11c(k(n))-1.5,sprintf('%.2f GHz',f_ris(n)),'HorizontalAlignment','center')
+end
+yline(-10,'--r')
+xline([fL fH]/1e9,'--k')
+grid on
+ylim([-40 0])
+xlabel('Frequenza [GHz]')
+ylabel('|S_{11}| [dB]')
+title('Risonanze di driven + parasitic')
+
+figure()
+plot(fc/1e9,real(Zc),fc/1e9,imag(Zc),'LineWidth',1.5)
+xline([fL fH]/1e9,'--k')
+grid on
+legend('R_{in}','X_{in}')
+xlabel('Frequenza [GHz]')
+ylabel('Z_{in} [\Omega]')
+title('Impedenza di driven + parasitic')
+
+figure()
+smithplot(Sc)
+
