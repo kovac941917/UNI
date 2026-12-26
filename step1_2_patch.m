@@ -1,226 +1,113 @@
-%% Progetto finale WET 2026-2027 - patch stacked (gruppo N = 6)
-% Parte A (step 1): solo la patch inferiore, detta driven.
-% Parte B (step 2): antenna completa, driven + patch superiore (parassita).
-%
-% Le due parti usano una driven diversa: quando si aggiunge la parassita
-% la risonanza si sposta, quindi L1 e il feed vanno rifatti.
-% Le formule sono quelle delle dispense, lezioni 27 e 30.
-
-clear; close all; clc
+clear all
+close all
+clc
 
 %% ================= PARTE A - STEP 1: PATCH DRIVEN =================
-%% 1) Specifiche
-c  = 3e8;                      % velocita' della luce [m/s]
-Z0 = 50;                       % impedenza di riferimento [ohm]
-fN = 2.6e9;                    % frequenza centrale [Hz]
-fL = 0.85*fN;                  % inizio banda, 2.21 GHz
-fH = 1.15*fN;                  % fine banda, 2.99 GHz
-lambda0 = c/fN;                % circa 115 mm
-dimMax  = 0.3*lambda0;         % L, W e H devono stare sotto 34.6 mm
+%% Definisco le costanti di progetto
+c=physconst('LightSpeed');
+Z0=50;
+fN=2.6e9;                 % frequenza centrale
+fL=0.85*fN;               % inizio banda, 2.21 GHz
+fH=1.15*fN;               % fine banda, 2.99 GHz
+lambda0=c/fN;
+dimMax=0.3*lambda0;       % limite su L, W e H, circa 34.6 mm
 
-f1_target = 2.95e9;            % risonanza voluta per la driven, poco sotto fH
+fr1=2.95e9;               % risonanza voluta, vicina a fH
+lambda1=c/fr1;
+f=2.6e9:0.01e9:3.3e9;
 
-fprintf('Banda: %.2f - %.2f GHz, dimensioni sotto %.1f mm\n', fL/1e9, fH/1e9, dimMax*1e3);
+%% Definisco il materiale (TMM 4)
+epsr1=4.5;
+tandelta1=0.0020;
+h1=5e-3;
+hMAX=0.3*c/(2*pi*fH*sqrt(epsr1))     % limite onde superficiali, lo supero per avere piu' banda
+TMM4=dielectric('Name','TMM4','EpsilonR',epsr1,'LossTangent',tandelta1,'Thickness',h1);
 
-%% 2) Materiale: Rogers TMM 4
-epsr1     = 4.5;               % dal datasheet, a 10 GHz
-tandelta1 = 0.0020;            % dal datasheet, a 10 GHz
-h1        = 5e-3;              % spessore [m]
+%% Calcolo le dimensioni con le formule
+W1=32e-3;                 % scelta a mano, sotto dimMax
+epseff1=(epsr1+1)/2+((epsr1-1)/2)/sqrt(1+12*h1/W1);
+DeltaL1=h1*0.412*(epseff1+0.3)*(W1/h1+0.264)/((epseff1-0.258)*(W1/h1+0.8));
+L_an=lambda1/(4*sqrt(epseff1))-DeltaL1    % patch lambda/4, un solo bordo aperto
 
-% Sopra hMAX si eccitano le onde superficiali. Qui lo supero apposta,
-% perche' un substrato spesso da' piu' banda.
-hMAX = 0.3*c/(2*pi*fH*sqrt(epsr1));
-fprintf('h1 = %.2f mm (limite onde superficiali %.2f mm)\n', h1*1e3, hMAX*1e3);
+% Posizione del feed, misurata dal corto
+k1=2*pi/lambda1;
+G1=W1/(120*lambda1)*(1-(k1*h1)^2/24);
+beta1=k1*sqrt(epseff1);
+d_an=asin(sqrt(Z0*G1))/beta1              % viene sotto i 4 mm
+d1=4e-3;                                  % uso 4 mm: piu' vicino al corto la mesh da' errore
 
-%% 3) Larghezza
-% La formula c/(2f)*sqrt(2/(epsr+1)) darebbe circa 30.7 mm.
-% Prendo 32 mm, vicino ai 34 mm della parassita.
-W1 = 32e-3;
-assert(W1 < dimMax, 'W1 troppo grande');
+%% Progetto la patch driven
+Patch=pifa();
+Patch.Length=L_an;
+Patch.Width=W1;
+Patch.Height=h1;
+Patch.GroundPlaneLength=55e-3;
+Patch.GroundPlaneWidth=55e-3;
+Patch.ShortPinWidth=W1;                   % corto su tutto il lato
+Patch.FeedOffset=[-L_an/2+d1,0];
+Patch.Substrate=TMM4;
+Patch.Conductor=metal('Copper');
 
-%% 4) Lunghezza e feed dalle formule
-lambda1 = c/f1_target;         % lunghezza d'onda nel vuoto a 2.95 GHz
-k1      = 2*pi/lambda1;
+figure()
+show(Patch)
 
-% Costante dielettrica efficace e allungamento del bordo aperto
-epseff1 = (epsr1+1)/2 + (epsr1-1)/2*(1+12*h1/W1)^(-1/2);
-DeltaL1 = 0.412*h1*(epseff1+0.3)*(W1/h1+0.264)/((epseff1-0.258)*(W1/h1+0.8));
+%% Imposto la mesh
+figure()
+mesh(Patch,'MaxEdgeLength',lambda0/28)
 
-% Patch lambda/4: un lato in corto, uno solo aperto
-L1 = lambda1/(4*sqrt(epseff1)) - DeltaL1;
+%% Calcolo i parametri S con la L1 delle formule
+S_an=sparameters(Patch,f,Z0);
 
-% Resistenza al bordo aperto (una sola slot che irradia)
-GF  = W1/(120*lambda1)*(1-(k1*h1)^2/24);
-Rr1 = 1/GF;
+%% Accorcio la patch per portare la risonanza a 2.95 GHz
+% Se la risonanza e' troppo bassa diminuisco L1, se e' troppo alta la aumento
+L1=9.81e-3;
+Patch.Length=L1;
+Patch.FeedOffset=[-L1/2+d1,0];
 
-% Distanza del feed dal corto per avere 50 ohm.
-% Sotto i 4 mm la mesh di pifa da' errore.
-beta1 = k1*sqrt(epseff1);
-d1    = max(asin(sqrt(Z0/Rr1))/beta1, 4e-3);
+figure()
+mesh(Patch,'MaxEdgeLength',lambda0/28)
+S1=sparameters(Patch,f,Z0);
 
-fprintf('\n--- Formule (f = %.2f GHz) ---\n', f1_target/1e9);
-fprintf('eps_eff = %.3f, DeltaL = %.2f mm\n', epseff1, DeltaL1*1e3);
-fprintf('L1 = %.2f mm, W1 = %.2f mm\n', L1*1e3, W1*1e3);
-fprintf('R al bordo = %.0f ohm, feed a %.2f mm dal corto\n', Rr1, d1*1e3);
+%% Confronto i parametri S
+figure()
+rfplot(S_an)
+hold on
+rfplot(S1)
+yline(-10,'--r')
+xline([fL fH]/1e9,'--k')
+legend('L1 delle formule','L1 = 9.81 mm')
+title('Step 1 - patch driven')
 
-%% 5) Antenna
-Lmassa = 55e-3;                % lato della massa. Per la verifica finale: lambda0
-lato   = lambda0/28;           % lato massimo della mesh, circa 4.1 mm
-                               % (con la mesh automatica la risonanza esce sbagliata)
+figure()
+smithplot(S1)
 
-Patch = pifa;
-Patch.Length            = L1;
-Patch.Width             = W1;
-Patch.Height            = h1;
-Patch.GroundPlaneLength = Lmassa;
-Patch.GroundPlaneWidth  = Lmassa;
-Patch.ShortPinWidth     = W1;          % corto su tutto il lato x = -L/2
-Patch.FeedOffset        = [-L1/2 + d1, 0];
-Patch.Substrate = dielectric('Name', 'TMM4', 'EpsilonR', epsr1, ...
-                             'LossTangent', tandelta1, 'Thickness', h1);
-Patch.Conductor = metal('Copper');
+%% Leggo risonanza e banda
+s11=rfparam(S1,1,1);
+S11dB=20*log10(abs(s11));
+[S11min,i]=min(S11dB)
+f1=f(i)
+Zin=Z0*(1+s11(i))/(1-s11(i))
+banda=f(S11dB<=-10);
+FBW=(max(banda)-min(banda))/f1
 
-figure; show(Patch);
-figure; mesh(Patch, 'MaxEdgeLength', lato);
+%% Visualizzo l'impedenza
+figure()
+Z=Z0*(1+s11)./(1-s11);
+plot(f/1e9,real(Z))
+hold on
+plot(f/1e9,imag(Z))
+grid on
+legend('R_{in}','X_{in}')
+xlabel('Frequenza [GHz]')
+ylabel('Z_{in} [\Omega]')
 
-%% 6) Prima simulazione, con la L1 delle formule
-% Prima una scansione larga (50 MHz), poi una fine (10 MHz) vicino al minimo
-f_larga   = (2.4:0.05:3.4)*1e9;
-S11_larga = 20*log10(abs(rfparam(sparameters(Patch, f_larga, Z0), 1, 1)));
-[~, i]    = min(S11_larga);
+%% Visualizzo il diagramma di radiazione
+figure()
+pattern(Patch,f1,'Type','realizedgain')
 
-f_fine   = f_larga(i) + (-40:10:40)*1e6;
-S11_fine = 20*log10(abs(rfparam(sparameters(Patch, f_fine, Z0), 1, 1)));
-[S11_ris, i] = min(S11_fine);
-f_ris        = f_fine(i);
-
-fprintf('\nRisonanza a %.3f GHz (target %.3f GHz), S11 = %.1f dB\n', ...
-        f_ris/1e9, f1_target/1e9, S11_ris);
-
-figure; plot(f_larga/1e9, S11_larga, 'o-'); hold on
-plot(f_fine/1e9, S11_fine, 'LineWidth', 1.5);
-xline([fL fH]/1e9, '--k'); xline(f1_target/1e9, ':b'); yline(-10, ':r');
-hold off; grid on
-xlabel('Frequenza [GHz]'); ylabel('|S_{11}| [dB]');
-title('Patch driven con le misure delle formule')
-
-%% 7) Correggo L1 per portare la risonanza a 2.95 GHz
-% La risonanza va come 1/(L1 + DeltaL1): se e' troppo bassa accorcio la patch.
-% Dal secondo giro uso la retta che passa per le ultime due prove (secante).
-f_scan = f1_target + (-300:50:300)*1e6;
-
-L_prove   = L1;                % tengo tutte le prove, alla fine scelgo la migliore
-f_prove   = f_ris;
-S11_prove = S11_ris;
-L_nuova   = (L1 + DeltaL1)*f_ris/f1_target - DeltaL1;
-
-for giro = 1:4
-    if abs(f_prove(end) - f1_target) <= 12e6      % il passo fine e' 10 MHz
-        break
-    end
-
-    Patch.Length     = L_nuova;
-    Patch.FeedOffset = [-L_nuova/2 + d1, 0];
-    [f_ris, S11_ris] = trovaRisonanza(Patch, f_scan, Z0, lato);
-    fprintf('  prova %d: L1 = %.2f mm, risonanza %.3f GHz, S11 = %.1f dB\n', ...
-            giro, L_nuova*1e3, f_ris/1e9, S11_ris);
-
-    L_prove(end+1)   = L_nuova;  %#ok<SAGROW>
-    f_prove(end+1)   = f_ris;    %#ok<SAGROW>
-    S11_prove(end+1) = S11_ris;  %#ok<SAGROW>
-
-    df = f_prove(end) - f_prove(end-1);
-    if df == 0
-        break
-    end
-    L_nuova = L_prove(end) + (f1_target - f_prove(end))*(L_prove(end) - L_prove(end-1))/df;
-end
-
-[~, i] = min(abs(f_prove - f1_target));
-L1opt  = L_prove(i);
-fprintf('L1 ottimizzata = %.2f mm (dalle formule %.2f mm), risonanza %.3f GHz, S11 = %.1f dB\n', ...
-        L1opt*1e3, L1*1e3, f_prove(i)/1e9, S11_prove(i));
-
-%% 8) Sposto il feed per adattare a 50 ohm
-% Piu' il feed e' lontano dal corto, piu' la resistenza sale.
-% Provo 6 posizioni e tengo quella con S11 piu' basso.
-d_prove = linspace(4e-3, min(L1opt-2.5e-3, 2.2*d1), 6);
-f_feed  = linspace(2.75e9, 3.45e9, 21);     % verso l'alto: il feed induttivo sposta li' il minimo
-S11_d   = zeros(size(d_prove));
-f_d     = zeros(size(d_prove));
-
-Patch.Length = L1opt;
-for n = 1:numel(d_prove)
-    Patch.FeedOffset = [-L1opt/2 + d_prove(n), 0];
-    info = mesh(Patch, 'MaxEdgeLength', lato);
-    S11  = 20*log10(abs(rfparam(sparameters(Patch, f_feed, Z0), 1, 1)));
-    [S11_d(n), i] = min(S11);
-    f_d(n) = f_feed(i);
-    fprintf('  feed a %.2f mm: S11 = %.1f dB a %.3f GHz\n', d_prove(n)*1e3, S11_d(n), f_d(n)/1e9);
-end
-[~, i] = min(S11_d);
-d1opt  = d_prove(i);
-
-figure; yyaxis left; plot(d_prove*1e3, S11_d, '-o'); ylabel('|S_{11}| minimo [dB]')
-yyaxis right; plot(d_prove*1e3, f_d/1e9, '-s'); ylabel('Frequenza del minimo [GHz]')
-xlabel('Distanza del feed dal corto [mm]'); grid on
-title('Scelta della posizione del feed')
-
-% Il feed nuovo sposta un po' la risonanza: ultimo ritocco a L1
-Patch.FeedOffset = [-L1opt/2 + d1opt, 0];
-f_ris = trovaRisonanza(Patch, f_feed, Z0, lato);
-L1opt = (L1opt + DeltaL1)*f_ris/f1_target - DeltaL1;
-
-Patch.Length     = L1opt;
-Patch.FeedOffset = [-L1opt/2 + d1opt, 0];
-info = mesh(Patch, 'MaxEdgeLength', lato);
-
-%% 9) Risultati della driven
-% Passo di 10 MHz vicino alla risonanza, piu' largo lontano
-f_A = [linspace(2.6e9, f1_target-0.15e9, 5), ...
-       linspace(f1_target-0.14e9, f1_target+0.15e9, 30), ...
-       linspace(f1_target+0.2e9, 3.3e9, 4)];
-S_A     = sparameters(Patch, f_A, Z0);
-gamma_A = rfparam(S_A, 1, 1);
-S11_A   = 20*log10(abs(gamma_A));
-Zin_A   = Z0*(1+gamma_A)./(1-gamma_A);
-
-[S11min_A, i] = min(S11_A);
-f1opt  = f_A(i);
-Zris_A = Zin_A(i);
-
-% Banda sotto -10 dB
-sotto = f_A(S11_A <= -10);
-if isempty(sotto)
-    fa_A = NaN;  fb_A = NaN;  FBW_A = 0;
-else
-    fa_A  = min(sotto);
-    fb_A  = max(sotto);
-    FBW_A = (fb_A - fa_A)/f1opt;
-end
-
-fprintf('\n=== STEP 1 - patch driven finale ===\n');
-fprintf('L1 = %.2f mm, W1 = %.2f mm, h1 = %.2f mm, feed a %.2f mm dal corto\n', ...
-        L1opt*1e3, W1*1e3, h1*1e3, d1opt*1e3);
-fprintf('Risonanza %.3f GHz, S11 = %.1f dB, Zin = %.1f %+.1fj ohm\n', ...
-        f1opt/1e9, S11min_A, real(Zris_A), imag(Zris_A));
-fprintf('Banda a -10 dB: %.3f - %.3f GHz (%.2f %%)\n', fa_A/1e9, fb_A/1e9, 100*FBW_A);
-fprintf('L1, W1, h1 rispetto a lambda0: %.3f, %.3f, %.3f (massimo 0.3)\n', ...
-        L1opt/lambda0, W1/lambda0, h1/lambda0);
-
-figure; plot(f_A/1e9, S11_A, 'LineWidth', 1.5); hold on
-xline([fL fH]/1e9, '--k', {'f_L','f_H'}); yline(-10, ':r'); hold off; grid on
-xlabel('Frequenza [GHz]'); ylabel('|S_{11}| [dB]'); title('Step 1 - |S_{11}| della driven')
-
-figure; plot(f_A/1e9, real(Zin_A), f_A/1e9, imag(Zin_A), 'LineWidth', 1.5); grid on
-legend('R_{in}', 'X_{in}'); xlabel('Frequenza [GHz]'); ylabel('Z_{in} [\Omega]')
-title('Step 1 - impedenza d''ingresso')
-
-figure; smithplot(S_A); title('Step 1 - carta di Smith')
-
-%% 10) Guadagno realizzato della driven, verso l'alto
-G_A = pattern(Patch, f1opt, 0, 90, 'Type', 'realizedgain');
-fprintf('Guadagno realizzato a %.3f GHz: %.2f dBi\n', f1opt/1e9, G_A);
+%% Visualizzo le correnti
+figure()
+current(Patch,f1)
 
 %% ================= PARTE B - STEP 2: PATCH STACKED =================
 %% 11) Materiale della parassita: ROHACELL 71 HF
@@ -254,9 +141,9 @@ assert(max([L1s L2s W2 Htot]) < dimMax, 'Una dimensione supera 0.3*lambda0');
 assert(ds < L1s, 'Il feed deve stare sotto la patch driven');
 
 fprintf('\n             sola driven   antenna completa\n');
-fprintf('L1   [mm]      %6.2f        %6.2f\n', L1opt*1e3, L1s*1e3);
+fprintf('L1   [mm]      %6.2f        %6.2f\n', L1*1e3, L1s*1e3);
 fprintf('W    [mm]      %6.2f        %6.2f\n', W1*1e3, W2*1e3);
-fprintf('feed [mm]      %6.2f        %6.2f\n', d1opt*1e3, ds*1e3);
+fprintf('feed [mm]      %6.2f        %6.2f\n', d1*1e3, ds*1e3);
 fprintf('L2   [mm]         -          %6.2f  (formula %.2f)\n', L2s*1e3, L2an*1e3);
 
 %% 14) Modello 3D dell'antenna completa
@@ -347,28 +234,14 @@ figure; patternElevation(antS, fN, 0);  title('Piano E (phi = 0)')
 figure; patternElevation(antS, fN, 90); title('Piano H (phi = 90)')
 
 %% 19) Salvataggio
-Step1 = struct('f1',f1opt,'L1',L1opt,'W1',W1,'h1',h1,'d1',d1opt,'epsr1',epsr1, ...
-    'tandelta1',tandelta1,'FBW',FBW_A,'S11min',S11min_A,'Zin',Zris_A);
+Step1 = struct('f1',f1,'L1',L1,'W1',W1,'h1',h1,'d1',d1,'epsr1',epsr1, ...
+    'tandelta1',tandelta1,'FBW',FBW,'S11min',S11min,'Zin',Zin);
 Step2 = struct('L1',L1s,'L2',L2s,'W',W2,'h1',h1,'h2',h2,'d',ds,'Lg',Lgs,'Wg',Wgs, ...
     'f',fst,'S11dB',s11sdB,'Gr',Grs,'S11max',S11max,'Gmedio',Gmedio,'FBW',FBWs);
 save('Step1_Step2_StackedPatch.mat','Step1','Step2');
 disp('Risultati salvati in Step1_Step2_StackedPatch.mat')
 
 %% ================= FUNZIONI (lasciarle in fondo al file) =================
-function [f_ris, S11_ris] = trovaRisonanza(ant, f, Z0, lato)
-% Rifa' la mesh e cerca il minimo di |S11|: scansione larga, poi passo di 10 MHz.
-info = mesh(ant, 'MaxEdgeLength', lato); %#ok<NASGU>
-S11  = abs(rfparam(sparameters(ant, f, Z0), 1, 1));
-[~, i] = min(S11);
-
-passo  = f(2) - f(1);
-f_fine = linspace(f(i)-passo, f(i)+passo, 2*round(passo/10e6)+1);
-S11    = abs(rfparam(sparameters(ant, f_fine, Z0), 1, 1));
-[S11_ris, i] = min(S11);
-S11_ris = 20*log10(S11_ris);
-f_ris   = f_fine(i);
-end
-
 function ant = makeStacked(L1, L2, W, h1, h2, d, Lg, Wg, wf, edge)
 % Le due patch hanno il corto in x = 0 e il bordo aperto in x = L1 e x = L2.
 H = h1 + h2;
