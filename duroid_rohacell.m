@@ -17,7 +17,7 @@ f=2.0e9:0.02e9:3.3e9;
 % Sotto: Rogers RT/duroid 5880
 epsr1=2.20;
 tandelta1=0.0009;
-h1=4.5e-3;
+h1=3.5e-3;
 Duroid=dielectric('Name','Duroid5880','EpsilonR',epsr1,'LossTangent',tandelta1,'Thickness',h1);
 
 % Sopra: schiuma ROHACELL 31 HF
@@ -26,10 +26,11 @@ h2=8e-3;
 Htot=h1+h2
 
 %% Definisco le misure delle patch
-W=34.5e-3;                % uguale per le due patch, hanno il corto in comune
-L1=20.7e-3;               % patch inferiore (driven)
-L2=16.5e-3;               % patch superiore
-ds=14.2e-3;               % distanza del feed dal corto (da provare anche 10.6 mm)
+W=34e-3;                  % uguale per le due patch, hanno il corto in comune
+L1=20.3e-3;               % patch inferiore (driven)
+L2=16e-3;                 % patch superiore
+ds=12.2e-3;               % distanza del feed dal corto
+Lgs=55e-3;                % massa, quadrata (i materiali coprono tutta la massa)
 
 %% Stimo le risonanze con le formule
 % Patch lambda/4, un solo bordo aperto. Non c'e' l'accoppiamento tra le patch
@@ -47,8 +48,8 @@ Patch=pifa();
 Patch.Length=L1;
 Patch.Width=W;
 Patch.Height=h1;
-Patch.GroundPlaneLength=55e-3;
-Patch.GroundPlaneWidth=55e-3;
+Patch.GroundPlaneLength=Lgs;
+Patch.GroundPlaneWidth=Lgs;
 Patch.ShortPinWidth=W;                    % corto su tutto il lato
 Patch.FeedOffset=[-L1/2+ds,0];
 Patch.Substrate=Duroid;
@@ -100,130 +101,91 @@ figure()
 current(Patch,f1)
 
 %% ================= PARTE B - PATCH STACKED =================
-%% Scelgo massa, feed e mesh
-% customAntenna accetta solo i materiali del catalogo MATLAB, e il Duroid 5880
-% non c'e'. Uso il Teflon (epsr = 2.1), che e' il piu' vicino a 2.2.
-% Al posto della schiuma metto aria (epsr = 1 invece di 1.05)
-Lgs=50.3e-3;              % massa
-Wgs=36e-3;
-wf=2e-3;                  % larghezza della striscia del feed
-lato=2.3e-3;              % lato massimo della mesh
+%% Definisco i due strati
+% Uso pcbStack: accetta il Duroid e la schiuma veri e li mette su tutta la massa
+Sotto=dielectric('Name','Duroid5880','EpsilonR',epsr1,'LossTangent',tandelta1,'Thickness',h1);
+Sopra=dielectric('Name','Rohacell31HF','EpsilonR',epsr2,'LossTangent',0.0002,'Thickness',h2);
+
+%% Definisco i metalli
+% Il corto e' una fila di via in x=xc. Le patch escono di 1 mm oltre i via
+xc=-L1/2;
+bordo=1e-3;
+massa=antenna.Rectangle('Length',Lgs,'Width',Lgs);
+inferiore=antenna.Rectangle('Length',L1+bordo,'Width',W,'Center',[xc+(L1-bordo)/2,0]);
+superiore=antenna.Rectangle('Length',L2+bordo,'Width',W,'Center',[xc+(L2-bordo)/2,0]);
+yv=(-15:3:15)'*1e-3;      % 11 via, uno ogni 3 mm
+uno=ones(size(yv));
 
 %% Progetto lo stacked
-% Il corto e' in x=0. Le pareti verticali sono rettangoli ruotati di 90 gradi
-massa=shape.Rectangle('Length',Lgs,'Width',Wgs);
-[~]=translate(massa,[L2/2 0 0]);
-inferiore=shape.Rectangle('Length',L1,'Width',W);
-[~]=translate(inferiore,[L1/2 0 h1]);
-superiore=shape.Rectangle('Length',L2,'Width',W);
-[~]=translate(superiore,[L2/2 0 Htot]);
-corto1=shape.Rectangle('Length',h1,'Width',W);        % dalla massa alla patch inferiore
-[~]=rotateY(corto1,90);
-[~]=translate(corto1,[0 0 h1/2]);
-corto2=shape.Rectangle('Length',h2,'Width',W);        % dalla patch inferiore alla superiore
-[~]=rotateY(corto2,90);
-[~]=translate(corto2,[0 0 h1+h2/2]);
-feed=shape.Rectangle('Length',h1,'Width',wf);
-[~]=rotateY(feed,90);
-[~]=translate(feed,[ds 0 h1/2]);
-aria=shape.Box('Length',Lgs,'Width',Wgs,'Height',Htot,'Dielectric','Air');
-[~]=translate(aria,[L2/2 0 Htot/2]);
-blocco=shape.Box('Length',L1,'Width',W,'Height',h1,'Dielectric','Teflon');
-[~]=translate(blocco,[L1/2 0 h1/2]);
-
-metallo=massa+inferiore+superiore+corto1+corto2;
-Stacked=customAntenna('Shape',addSubstrate(metallo,add(aria,blocco)));
-[~]=createFeed(Stacked,[ds 0 0],1,'FeedShape',feed);
+% Strati dall'alto: 1 superiore, 2 schiuma, 3 inferiore, 4 Duroid, 5 massa
+Stacked=pcbStack();
+Stacked.BoardShape=massa;
+Stacked.BoardThickness=Htot;
+Stacked.Layers={superiore,Sopra,inferiore,Sotto,massa};
+Stacked.FeedLocations=[xc+ds,0,3,5];      % il feed tocca solo la patch inferiore
+Stacked.FeedDiameter=1.27e-3;
+Stacked.ViaLocations=[xc*uno,yv,1*uno,3*uno; xc*uno,yv,3*uno,5*uno];
+Stacked.ViaDiameter=1e-3*ones(1,2*length(yv));
+Stacked.Conductor=metal('Copper');
 
 figure()
 show(Stacked)
 title('Patch stacked')
 
 %% Imposto la mesh dello stacked
+% Se e' troppo lento uso 5 mm. Alla fine rilancio con 3.5 mm: se la curva
+% non cambia il risultato e' affidabile
 figure()
-mesh(Stacked,'MaxEdgeLength',lato)
+mesh(Stacked,'MaxEdgeLength',4e-3)
 
 %% Calcolo i parametri S dello stacked
-fst=sort([2.0e9:0.05e9:3.2e9,fL,fH]);
+fst=sort([1.8e9:0.05e9:3.4e9,2.32e9,fL,fH]);
 Sst=sparameters(Stacked,fst,Z0);
 s11s=rfparam(Sst,1,1);
 S11s=20*log10(abs(s11s));
 
-%% Progetto la sola patch inferiore
-% Stessa antenna di prima, senza patch superiore e senza corto2
-massa=shape.Rectangle('Length',Lgs,'Width',Wgs);
-[~]=translate(massa,[L2/2 0 0]);
-inferiore=shape.Rectangle('Length',L1,'Width',W);
-[~]=translate(inferiore,[L1/2 0 h1]);
-corto1=shape.Rectangle('Length',h1,'Width',W);
-[~]=rotateY(corto1,90);
-[~]=translate(corto1,[0 0 h1/2]);
-feed=shape.Rectangle('Length',h1,'Width',wf);
-[~]=rotateY(feed,90);
-[~]=translate(feed,[ds 0 h1/2]);
-aria=shape.Box('Length',Lgs,'Width',Wgs,'Height',Htot,'Dielectric','Air');
-[~]=translate(aria,[L2/2 0 Htot/2]);
-blocco=shape.Box('Length',L1,'Width',W,'Height',h1,'Dielectric','Teflon');
-[~]=translate(blocco,[L1/2 0 h1/2]);
-
-metallo=massa+inferiore+corto1;
-Sola1=customAntenna('Shape',addSubstrate(metallo,add(aria,blocco)));
-[~]=createFeed(Sola1,[ds 0 0],1,'FeedShape',feed);
-
+%% Confronto con il grafico che voglio ottenere
+fFoto=[2.20 2.32 2.60 2.90 3.02];         % punti letti dalla foto
+S11foto=[-10.12 -23.00 -10.31 -33.94 -10.49];
 figure()
-show(Sola1)
-title('Sola patch inferiore')
-
-figure()
-mesh(Sola1,'MaxEdgeLength',lato)
+plot(fst/1e9,S11s,'k','LineWidth',2)
+hold on
+plot(fFoto,S11foto,'or','LineWidth',1.5)
+yline(-10,'--r')
+xline([fL fH]/1e9,'--k')
+grid on
+ylim([-35 0])
+legend('Stacked','Punti della foto','Location','southeast')
+xlabel('Frequenza [GHz]')
+ylabel('|S_{11}| [dB]')
+title('Stacked e grafico voluto')
 
 %% Progetto la sola patch superiore
-% Tolgo la patch inferiore e prolungo il feed fino alla patch superiore
-massa=shape.Rectangle('Length',Lgs,'Width',Wgs);
-[~]=translate(massa,[L2/2 0 0]);
-superiore=shape.Rectangle('Length',L2,'Width',W);
-[~]=translate(superiore,[L2/2 0 Htot]);
-corto1=shape.Rectangle('Length',h1,'Width',W);
-[~]=rotateY(corto1,90);
-[~]=translate(corto1,[0 0 h1/2]);
-corto2=shape.Rectangle('Length',h2,'Width',W);
-[~]=rotateY(corto2,90);
-[~]=translate(corto2,[0 0 h1+h2/2]);
-feed=shape.Rectangle('Length',h1,'Width',wf);
-[~]=rotateY(feed,90);
-[~]=translate(feed,[ds 0 h1/2]);
-prolunga=shape.Rectangle('Length',h2,'Width',wf);
-[~]=rotateY(prolunga,90);
-[~]=translate(prolunga,[ds 0 h1+h2/2]);
-aria=shape.Box('Length',Lgs,'Width',Wgs,'Height',Htot,'Dielectric','Air');
-[~]=translate(aria,[L2/2 0 Htot/2]);
-blocco=shape.Box('Length',L1,'Width',W,'Height',h1,'Dielectric','Teflon');
-[~]=translate(blocco,[L1/2 0 h1/2]);
-
-metallo=massa+superiore+corto1+corto2+prolunga;
-Sola2=customAntenna('Shape',addSubstrate(metallo,add(aria,blocco)));
-[~]=createFeed(Sola2,[ds 0 0],1,'FeedShape',feed);
+% La sola patch inferiore e' quella della parte A.
+% I due strati li sostituisco con uno solo, di permittivita' equivalente
+Strato=dielectric('Name','Equivalente','EpsilonR',epsrEq,'LossTangent',0.0004,'Thickness',Htot);
+Sola2=pifa();
+Sola2.Length=L2;
+Sola2.Width=W;
+Sola2.Height=Htot;
+Sola2.GroundPlaneLength=Lgs;
+Sola2.GroundPlaneWidth=Lgs;
+Sola2.ShortPinWidth=W;
+Sola2.FeedOffset=[-L2/2+ds,0];
+Sola2.Substrate=Strato;
+Sola2.Conductor=metal('Copper');
 
 figure()
-show(Sola2)
-title('Sola patch superiore')
-
-figure()
-mesh(Sola2,'MaxEdgeLength',lato)
-
-%% Calcolo i parametri S delle due patch da sole
-fsola=2.0e9:0.1e9:3.2e9;
-Ssola1=sparameters(Sola1,fsola,Z0);
-Ssola2=sparameters(Sola2,fsola,Z0);
-S11sola1=20*log10(abs(rfparam(Ssola1,1,1)));
-S11sola2=20*log10(abs(rfparam(Ssola2,1,1)));
+mesh(Sola2,'MaxEdgeLength',lambda0/28)
+S2=sparameters(Sola2,f,Z0);
+S11sola2=20*log10(abs(rfparam(S2,1,1)));
 
 %% Confronto lo stacked con le risonanze singole
 figure()
 plot(fst/fN,S11s,'k','LineWidth',2)
 hold on
-plot(fsola/fN,S11sola1,'--b','LineWidth',1.5)
-plot(fsola/fN,S11sola2,'--r','LineWidth',1.5)
+plot(f/fN,S11dB,'--b','LineWidth',1.5)
+plot(f/fN,S11sola2,'--r','LineWidth',1.5)
 yline(-10,':k')
 xline([0.85 1.15],'-k')
 grid on
@@ -232,9 +194,6 @@ legend('Stacked','Sola patch inferiore','Sola patch superiore','Location','south
 xlabel('Frequenza normalizzata f/f_N')
 ylabel('|S_{11}| [dB]')
 title('Stacked e risonanze singole')
-
-% Con alcune mesh MATLAB ignora il dielettrico senza avvisare. Controllo la curva
-% blu: il minimo deve essere vicino a f1. Se sta sopra 3 GHz cambio lato e rilancio
 
 %% Calcolo il guadagno realizzato verso l'alto
 Gs=zeros(size(fst));
@@ -284,5 +243,5 @@ figure()
 patternElevation(Stacked,fN,90)           % piano H
 
 %% Salvo i risultati
-save('duroid_rohacell.mat','L1','L2','W','h1','h2','ds','Lgs','Wgs','f1_an','f2_an', ...
-    'f1','S11min','Zin','fst','S11s','Gs','S11max','Gmedio','FBWs','fsola','S11sola1','S11sola2')
+save('duroid_rohacell.mat','L1','L2','W','h1','h2','ds','Lgs','f1_an','f2_an','f1','S11min', ...
+    'Zin','f','S11dB','S11sola2','fst','S11s','Gs','S11max','Gmedio','FBWs')
