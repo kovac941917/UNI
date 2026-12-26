@@ -56,7 +56,6 @@ usa_aria=false;           % true: niente blocco superiore, tra le patch c'e' ari
 
 p.mat1='Duroid5870';
 p.mat2='Rohacell51HF';
-p.metallo='Copper';       % stesso rame di metal('Copper')
 
 % Se non li ho ancora aggiunti uso i materiali piu' vicini del catalogo
 catalogo=DielectricCatalog;
@@ -73,7 +72,42 @@ if ~any(strcmp(nomi,p.mat2))
 end
 if usa_aria
     p.mat2='';            % vuoto: la funzione non disegna il blocco superiore
-    epsr2=1;
+end
+
+%% Scelgo come disegnare la scatola d'aria
+% MATLAB vuole che aria, blocchi e metallo formino un volume chiuso, altrimenti
+% addSubstrate si ferma con "not conformal". Provo in ordine questi modelli e
+% tengo il primo che riesce a disegnare e a fare la mesh, uguale per tutto lo script
+lato=lambda0/20;          % mesh per le prove
+latoFine=lambda0/28;      % mesh per la verifica finale
+nomeModello={'aria piu'' grande dell''antenna, con la schiuma', ...
+    'aria piu'' grande dell''antenna, senza schiuma', ...
+    'aria a filo della massa, senza schiuma', ...
+    'aria a filo della massa, senza schiuma, metallo ideale'};
+margini=[10 10 0 0]*1e-3; % quanto l'aria sporge oltre l'antenna, da ogni lato
+schiuma={p.mat2,'','',''};
+metalli={'Copper','Copper','Copper','PEC'};
+modello=0;
+for k=1:4
+    p.margine=margini(k);
+    p.mat2=schiuma{k};
+    p.metallo=metalli{k};
+    try
+        Antenna=makeStackedFoldedCustom(p);
+        figure(100)
+        mesh(Antenna,'MaxEdgeLength',lato)
+        modello=k;
+        break
+    catch errore
+        fprintf('Modello %d (%s) non riuscito:\n%s\n\n',k,nomeModello{k},errore.message)
+    end
+end
+if modello==0
+    error('Nessun modello riuscito: copio i messaggi qui sopra.')
+end
+fprintf('Uso il modello %d: %s\n',modello,nomeModello{modello})
+if isempty(p.mat2)
+    epsr2=1;              % tra le patch c'e' aria
 end
 
 %% Controllo le dimensioni
@@ -103,8 +137,6 @@ title('Stacked folded patch - misure iniziali')
 
 %% Imposto la mesh
 % Nella figura leggo il numero di tetraedri: se e' zero il dielettrico non c'e'
-lato=lambda0/20;          % per le prove
-latoFine=lambda0/28;      % per la verifica finale
 figure()
 mesh(Antenna,'MaxEdgeLength',lato)
 
@@ -353,7 +385,7 @@ end
 %% Salvo i risultati
 save('stacked_folded_custom.mat','p','f','S11dB','fsw','L2v','S11L2','h2v','S11h2', ...
     'L2m','dm','peggiore','ff','S11f','fb','G','eta','S11peggiore','fmin','fmax', ...
-    'B','Gmedio','etaMedia','F','vincoli','fris')
+    'B','Gmedio','etaMedia','F','vincoli','fris','modello')
 
 %% ================= FUNZIONI =================
 function Antenna=makeStackedFoldedCustom(p)
@@ -388,16 +420,19 @@ sonda=shape.Rectangle('Length',p.h1,'Width',p.wf,'Metal',p.metallo);
 sub1=shape.Box('Length',p.L1,'Width',p.W1,'Height',p.h1,'Dielectric',p.mat1);
 [~]=translate(sub1,[p.L1/2 0 p.h1/2]);
 
-% Scatola d'aria: non e' un materiale dell'antenna. Serve alla mesh, che vuole
-% un volume chiuso con dentro tutto il metallo, anche la massa fuori dai blocchi
-aria=shape.Box('Length',p.Lg,'Width',p.Wg,'Height',Htot,'Dielectric','Air');
-[~]=translate(aria,[p.xg 0 Htot/2]);
-dielettrici=add(aria,sub1);
+dielettrici=sub1;
 if ~isempty(p.mat2)
     sub2=shape.Box('Length',p.L2,'Width',p.W2,'Height',p.h2,'Dielectric',p.mat2);
     [~]=translate(sub2,[p.L2/2 0 p.h1+p.h2/2]);
     dielettrici=add(dielettrici,sub2);
 end
+
+% Scatola d'aria: non e' un materiale dell'antenna. Serve alla mesh, che vuole
+% un volume chiuso con dentro tutto il metallo, anche la massa fuori dai blocchi
+aria=shape.Box('Length',p.Lg+2*p.margine,'Width',p.Wg+2*p.margine, ...
+    'Height',Htot+2*p.margine,'Dielectric','Air');
+[~]=translate(aria,[p.xg 0 Htot/2]);
+dielettrici=add(dielettrici,aria);
 
 % Unisco i metalli, aggiungo i dielettrici e collego il feed alla massa
 metalli=massa+inferiore+superiore+corto1+corto2;
