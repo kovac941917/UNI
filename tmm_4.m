@@ -132,8 +132,11 @@ L2_an=c/(4*fr2*sqrt(epseff2))-DeltaL2     % non tiene conto dell'accoppiamento
 % Uso pcbStack, che accetta il TMM 4 e la schiuma veri su tutta la massa
 Lgs=55e-3;
 xc=-L1/2;                 % posizione del corto (una fila di via)
-bordo=1e-3;               % le patch escono di 1 mm oltre i via
-yv=(-14:2.8:14)'*1e-3;    % 11 via
+% MATLAB disegna ogni via come una striscia larga 2 volte il diametro: deve
+% stare tutta dentro la patch, quindi bordo deve superare il diametro dei via
+dvia=1e-3;
+bordo=1.5e-3;
+yv=(-14:4:14)'*1e-3;      % 8 via, uno ogni 4 mm (nessuno davanti al feed)
 uno=ones(size(yv));
 massa=antenna.Rectangle('Length',Lgs,'Width',Lgs);
 inferiore=antenna.Rectangle('Length',L1+bordo,'Width',W1,'Center',[xc+(L1-bordo)/2,0]);
@@ -149,7 +152,7 @@ Stacked.Layers={superiore,Schiuma,inferiore,TMM4,massa};
 Stacked.FeedLocations=[xc+d1,0,3,5];      % il feed tocca solo la patch inferiore
 Stacked.FeedDiameter=1.27e-3;
 Stacked.ViaLocations=[xc*uno,yv,1*uno,3*uno; xc*uno,yv,3*uno,5*uno];
-Stacked.ViaDiameter=1e-3*ones(1,2*length(yv));
+Stacked.ViaDiameter=dvia*ones(1,2*length(yv));
 Stacked.Conductor=metal('Copper');
 
 figure()
@@ -252,7 +255,7 @@ for k=1:length(W2v)
     uno2=ones(size(yv2));
     Stacked.Layers={superiore,Schiuma,inferiore,TMM4,massa};
     Stacked.ViaLocations=[xc*uno2,yv2,1*uno2,3*uno2; xc*uno,yv,3*uno,5*uno];
-    Stacked.ViaDiameter=1e-3*ones(1,length(yv2)+length(yv));
+    Stacked.ViaDiameter=dvia*ones(1,length(yv2)+length(yv));
     mesh(Stacked,'MaxEdgeLength',lambda0/28);
     Sk=sparameters(Stacked,fbassa,Z0);
     sk=rfparam(Sk,1,1);

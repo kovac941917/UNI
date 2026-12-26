@@ -107,13 +107,15 @@ Sotto=dielectric('Name','Duroid5880','EpsilonR',epsr1,'LossTangent',tandelta1,'T
 Sopra=dielectric('Name','Rohacell31HF','EpsilonR',epsr2,'LossTangent',0.0002,'Thickness',h2);
 
 %% Definisco i metalli
-% Il corto e' una fila di via in x=xc. Le patch escono di 1 mm oltre i via
+% Il corto e' una fila di via in x=xc. MATLAB disegna ogni via come una striscia
+% larga 2 volte il diametro: bordo deve superare il diametro dei via
 xc=-L1/2;
-bordo=1e-3;
+dvia=1e-3;
+bordo=1.5e-3;
 massa=antenna.Rectangle('Length',Lgs,'Width',Lgs);
 inferiore=antenna.Rectangle('Length',L1+bordo,'Width',W,'Center',[xc+(L1-bordo)/2,0]);
 superiore=antenna.Rectangle('Length',L2+bordo,'Width',W,'Center',[xc+(L2-bordo)/2,0]);
-yv=(-15:3:15)'*1e-3;      % 11 via, uno ogni 3 mm
+yv=(-14:4:14)'*1e-3;      % 8 via, uno ogni 4 mm (nessuno davanti al feed)
 uno=ones(size(yv));
 
 %% Progetto lo stacked
@@ -125,7 +127,7 @@ Stacked.Layers={superiore,Sopra,inferiore,Sotto,massa};
 Stacked.FeedLocations=[xc+ds,0,3,5];      % il feed tocca solo la patch inferiore
 Stacked.FeedDiameter=1.27e-3;
 Stacked.ViaLocations=[xc*uno,yv,1*uno,3*uno; xc*uno,yv,3*uno,5*uno];
-Stacked.ViaDiameter=1e-3*ones(1,2*length(yv));
+Stacked.ViaDiameter=dvia*ones(1,2*length(yv));
 Stacked.Conductor=metal('Copper');
 
 figure()
