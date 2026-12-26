@@ -4,10 +4,10 @@ clc
 
 % STACKED FOLDED PATCH A LAMBDA/4 CON CORTO IN COMUNE (customAntenna)
 %
-%   z=Htot  ==================  patch superiore (parasitic), L2 x W2
-%           |  sub2: schiuma |
-%   z=h1    ====================  patch inferiore (driven), L1 x W1
-%           |  sub1: Duroid ^  |
+%   z=Htot  ====================  patch superiore (parasitic), L2 x W2
+%           |  sub2: schiuma   |
+%   z=h1    =================     patch inferiore (driven), L1 x W1
+%           | sub1: Duroid ^|
 %   z=0  =====================|=========================  massa, Lg x Wg
 %          x=0 (corto)     x=d_short (feed)
 %
@@ -30,8 +30,8 @@ lambda1=c/fr1;
 
 %% Definisco le misure iniziali
 % Tutte le misure stanno nella struttura p: per provarne altre cambio solo qui
-p.L1=26e-3;               % patch inferiore (driven)
-p.L2=25e-3;               % patch superiore (parasitic)
+p.L1=25e-3;               % patch inferiore (driven): deve essere la piu' corta
+p.L2=26e-3;               % patch superiore (parasitic)
 p.W1=32e-3;
 p.W2=p.W1;
 p.h1=5e-3;
@@ -52,10 +52,16 @@ p.wf=2.54e-3;             % sonda da 1.27 mm: striscia larga 2 volte il diametro
 %   nome Rohacell51HF     epsr 1.06   tandelta 0.0002
 epsr1=2.33;
 epsr2=1.06;
+usa_TMM4=false;           % true: sotto la driven c'e' il TMM 4 al posto del Duroid
 usa_aria=false;           % true: niente blocco superiore, tra le patch c'e' aria
 
 p.mat1='Duroid5870';
 p.mat2='Rohacell51HF';
+
+if usa_TMM4
+    p.mat1='TMM4';        % questo e' gia' nel catalogo, con epsr 4.7
+    epsr1=4.7;
+end
 
 % Se non li ho ancora aggiunti uso i materiali piu' vicini del catalogo
 catalogo=DielectricCatalog;
@@ -114,12 +120,15 @@ end
 % I blocchi hanno la stessa impronta delle patch, quindi basta un controllo solo
 Htot=p.h1+p.h2
 dimOK=max([p.L1 p.L2 p.W1 p.W2 Htot])<dimMax      % 1 = rispetto il limite
+if p.L1>=p.L2
+    error('La patch inferiore deve essere piu'' corta della superiore: L1 < L2.')
+end
 
 %% Stimo le risonanze con le formule
 % Patch lambda/4, un solo bordo aperto. Non c'e' l'accoppiamento tra le patch
 epseff1=(epsr1+1)/2+((epsr1-1)/2)/sqrt(1+12*p.h1/p.W1);
 DeltaL1=p.h1*0.412*(epseff1+0.3)*(p.W1/p.h1+0.264)/((epseff1-0.258)*(p.W1/p.h1+0.8));
-f1_an=c/(4*sqrt(epseff1)*(p.L1+DeltaL1))          % con L1=26 mm e' sotto fL!
+f1_an=c/(4*sqrt(epseff1)*(p.L1+DeltaL1))          % con L1=25 mm e' sotto fL!
 L1_an=lambda1/(4*sqrt(epseff1))-DeltaL1           % L1 che darebbe fr1
 
 epsrEq=Htot/(p.h1/epsr1+p.h2/epsr2);              % i due strati visti come uno solo
@@ -178,20 +187,31 @@ smithplot(S)
 
 %% ================= 3. STUDIO PARAMETRICO =================
 %% Scelgo il punto di partenza dello studio
-% Con L1=26 e L2=25 mm le due patch sono troppo lunghe: risuonano sotto la banda
-% e nessun valore di L2 o d_short la recupera. Le accorcio e avvicino le patch.
-% Per fare lo studio sulle misure iniziali commento queste quattro righe
-p.L1=21e-3;
-p.L2=18e-3;
-p.h2=6.3e-3;
-p.d_short=11e-3;
+% Con le misure iniziali le due patch sono troppo lunghe: risuonano sotto la
+% banda e nessun valore di L2 o d_short la recupera. Riparto da misure piu' corte,
+% sempre con L1 < L2. Per studiare le misure iniziali commento questo blocco
+if usa_TMM4
+    p.L1=15.5e-3;         % epsr piu' alto: la driven si accorcia
+    p.L2=18.5e-3;
+    p.h2=6.3e-3;
+    p.d_short=9e-3;
+    p.xg=14e-3;
+else
+    p.L1=20e-3;
+    p.L2=21e-3;
+    p.h2=5e-3;
+    p.d_short=10e-3;
+    p.xg=17e-3;
+end
+p.W1=34e-3;
+p.W2=p.W1;
 
 fsw=[1.9e9:0.1e9:2.2e9,linspace(fL,fH,9),3.1e9:0.1e9:3.3e9];   % poche frequenze
 inBanda=fsw>=fL & fsw<=fH;
 
 %% Studio l'effetto di L2
 % Piu' lunga e' la patch superiore, piu' bassa e' la sua risonanza
-L2v=[14 16 18 20 22]*1e-3;
+L2v=p.L1+[1 2 3 4 5]*1e-3;                % sempre piu' lunga della driven
 S11L2=zeros(length(fsw),length(L2v));
 for k=1:length(L2v)
     q=p;                                  % copia delle misure, cambio solo L2
@@ -208,7 +228,7 @@ hold on
 yline(-10,'--r')
 xline([fL fH]/1e9,'--k')
 grid on
-legend(compose('L2 = %.0f mm',L2v*1e3),'Location','southeast')
+legend(compose('L2 = %.1f mm',L2v*1e3),'Location','southeast')
 xlabel('Frequenza [GHz]')
 ylabel('|S_{11}| [dB]')
 title('Effetto di L2')
@@ -216,7 +236,7 @@ title('Effetto di L2')
 %% Studio l'effetto di h2
 % h2 regola l'accoppiamento: sulla carta di Smith guardo il ricciolo, che si
 % allarga quando le due patch si avvicinano
-h2v=[5 6.3 7.4 9]*1e-3;
+h2v=p.h2+[-1.5 0 1.5 3]*1e-3;
 S11h2=zeros(length(fsw),length(h2v));
 Sh2=cell(1,length(h2v));
 for k=1:length(h2v)
@@ -250,8 +270,8 @@ carta.LegendLabels=compose('h2 = %.1f mm',h2v*1e3);
 %% Faccio la mappa al variare di L2 e d_short
 % Per ogni coppia tengo il valore PEGGIORE di |S11| in banda: se e' sotto -10 dB
 % tutta la banda e' adattata. E' la parte piu' lenta (25 simulazioni)
-L2m=[16 17 18 19 20]*1e-3;
-dm=[9 10 11 12 13]*1e-3;
+L2m=p.L1+[1 2 3 4 5]*1e-3;                % sempre piu' lunga della driven
+dm=p.d_short+[-2 -1 0 1 2]*1e-3;
 fmap=linspace(fL,fH,9);
 peggiore=nan(length(dm),length(L2m));     % NaN = simulazione non valida
 for i=1:length(dm)
